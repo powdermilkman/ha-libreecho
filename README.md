@@ -15,6 +15,10 @@ adds the things ESPHome alone cannot do:
   phone-microphone room calibration. Because it is served from Home Assistant, your phone
   gets the microphone over Home Assistant's own HTTPS address, with no certificate warning
   from the Echo's self-signed certificate.
+- **Who's speaking (voice ID).** Off until you turn it on in the **Voices** page. The
+  assistant is told who is talking ("The person speaking is Sam"), each Echo gets a
+  **Speaker** sensor, and a `libreecho_speaker` event fires for each command. Voices it
+  does not know wait under **Who's this?** for you to name them; each clip you name helps.
 
 The integration never talks to an Echo directly and holds no Echo password, and no Echo
 gets a Home Assistant token. Everything goes through the ESPHome connection Home Assistant
@@ -65,6 +69,32 @@ websocket commands, all admin only:
 Filters are checked against the Echo's own limits (up to 8, 20-20000 Hz, Q 0.3-16,
 -15 to +6 dB) before anything is sent, because a malformed ESPHome action makes the Echo
 drop Home Assistant's connection.
+
+## Voice ID
+
+1. **Settings → Devices & services → LibreEcho → Configure**: pick the speech-to-text engine
+   and conversation agent you use now.
+2. **Settings → Voice assistants**: in your Echos' assistant choose **Voice ID
+   speech-to-text** and **Speaker-aware assistant**. They pass everything on to the engine
+   and agent from step 1, so nothing else changes.
+3. Open **Voices** in the sidebar and turn on **Recognise who is speaking**. This downloads
+   the 26 MB WeSpeaker ResNet34 voice model once, from the sherpa-onnx GitHub release, and
+   checks its SHA-256.
+
+How it works: the speech-to-text proxy keeps a copy of the command audio, makes a voiceprint
+(onnxruntime when installed, otherwise a small numpy interpreter, since Home Assistant OS has
+no onnxruntime), and compares it with the voiceprints of the clips you named. A match needs a
+similarity of at least the "how sure" setting (0.5) and a clear lead (0.08) over the next
+person. The agent waits at most half a second for the answer and always adds one line to the
+real agent's extra system prompt, which says recognition can be wrong and is not proof of
+identity.
+
+Privacy: everything stays in Home Assistant (`config/libreecho/` and `.storage/libreecho.speakers`).
+A recognised voice is not stored. An unrecognised one is kept for **Who's this?** and
+deleted after 7 days if nobody names it; switching off "Keep clips" deletes those at once.
+Forgetting a person deletes all their clips. Voice ID never changes what anyone may do.
+
+Later, the Echo will make the voiceprint itself with the same model and send only that.
 
 ## Development
 

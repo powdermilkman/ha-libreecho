@@ -1,32 +1,77 @@
 """LibreEcho companion integration.
 
 Adds what the ESPHome connection alone cannot: keeps each Echo's room and its
-Home Assistant area in step, asks in Repairs when an Echo has no room, and
-serves the phone-microphone Room EQ page over Home Assistant's own address.
+Home Assistant area in step, asks in Repairs when an Echo has no room, serves
+the phone-microphone Room EQ page over Home Assistant's own address, and
+(once turned on in the Voices page) works out who is speaking.
 """
 
 from __future__ import annotations
 
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from datetime import timedelta
+from pathlib import Path
 
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.event import async_track_time_interval
+
+from .const import DOMAIN
 from .room_eq import async_setup_room_eq, async_unload_room_eq
 from .room_sync import RoomSync
+from .speaker.embedder import Embedder
+from .speaker.manager import SpeakerID
+from .speaker.store import SpeakerStore
+from .voices import async_setup_voices, async_unload_voices
+
+PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR, Platform.STT]
+CLEAN_INTERVAL = timedelta(hours=1)
 
 type LibreEchoConfigEntry = ConfigEntry[RoomSync]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -> bool:
-    """Start the room sync and add the Room EQ page."""
+    """Start the room sync and voice ID, and add the pages."""
     sync = RoomSync(hass)
     sync.async_start()
     entry.runtime_data = sync
+
+    base = Path(hass.config.path(DOMAIN))
+    store = SpeakerStore(hass, base / "clips")
+    await store.async_load()
+    speaker = SpeakerID(hass, store, Embedder(hass, base / "models"))
+    hass.data.setdefault(DOMAIN, {})["speaker"] = speaker
+    await store.async_clean()
+
+    async def clean(_now) -> None:
+        await store.async_clean()
+
+    entry.async_on_unload(async_track_time_interval(hass, clean, CLEAN_INTERVAL))
+    entry.async_on_unload(entry.add_update_listener(_options_changed))
+
     await async_setup_room_eq(hass)
+    await async_setup_voices(hass)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if speaker.enabled:
+        # Load (or fetch) the model in the background so the first command
+        # after a restart is not slowed by it.
+        entry.async_create_background_task(
+            hass, speaker.embedder.async_load(), "libreecho speaker model"
+        )
     return True
 
 
+async def _options_changed(hass: HomeAssistant, entry: LibreEchoConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -> bool:
-    """Stop the sync and remove the page."""
+    """Stop the sync and remove the pages."""
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
     entry.runtime_data.async_stop()
     async_unload_room_eq(hass)
+    async_unload_voices(hass)
+    speaker: SpeakerID = hass.data[DOMAIN].pop("speaker")
+    await speaker.store.async_flush()
     return True

@@ -1,1 +1,7 @@
-pytest-homeassistant-custom-component
+pytest-homeassistant-custom-component==0.13.316
+# Home Assistant's conversation component, which the speaker-aware agent uses
+hassil==3.5.0
+home-assistant-intents==2026.1.28
+# Reference implementations the speaker model tests compare against
+kaldi-native-fbank==1.23.3
+onnxruntime==1.32.0

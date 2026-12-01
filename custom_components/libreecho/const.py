@@ -45,6 +45,11 @@ ROOM_EQ_SWEEP: Final = {
 PANEL_URL_PATH: Final = "libreecho-room-eq"
 PANEL_COMPONENT: Final = "libreecho-room-eq-panel"
 STATIC_URL: Final = "/libreecho_static"
+VOICES_PANEL_URL_PATH: Final = "libreecho-voices"
+
+# Options: the engines voice ID wraps.
+CONF_STT_ENTITY: Final = "stt_entity_id"
+CONF_AGENT: Final = "agent_id"
 
 ISSUE_CHOOSE_ROOM: Final = "choose_room"
 ISSUE_UNKNOWN_ROOM: Final = "unknown_room"

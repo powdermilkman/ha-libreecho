@@ -33,4 +33,16 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r requirements_test.txt
+      - name: Cache the speaker model
+        uses: actions/cache@v4
+        with:
+          path: ~/speaker-model
+          key: wespeaker-resnet34-lm-e9848563
+      - name: Fetch the speaker model
+        run: |
+          mkdir -p ~/speaker-model && cd ~/speaker-model
+          f=wespeaker_en_voxceleb_resnet34_LM.onnx
+          [ -f "$f" ] || curl -fsSL -o "$f" "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/$f"
+          echo "e9848563da86f263117134dfd7ad63c92355b37de492b55e325400c9d9c39012  $f" | sha256sum -c
+          echo "LIBREECHO_SPEAKER_MODEL=$PWD/$f" >> "$GITHUB_ENV"
       - run: python -m pytest -q -p no:logging
