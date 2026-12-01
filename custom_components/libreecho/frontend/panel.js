@@ -28,15 +28,18 @@ class LibreEchoRoomEqPanel extends HTMLElement {
     const root = this.attachShadow({ mode: 'open' });
     root.innerHTML = `
       <style>
-        :host { display: flex; flex-direction: column; height: 100%; background: #090c12; }
+        :host { display: block; height: 100%; }
+        .wrap { display: flex; flex-direction: column; height: 100%; min-height: 100vh; }
         header { display: flex; align-items: center; gap: 4px; height: var(--header-height, 56px);
                  padding: 0 12px; flex: 0 0 auto; box-sizing: border-box;
                  background: var(--app-header-background-color, var(--primary-color));
                  color: var(--app-header-text-color, white); font-size: 20px; }
         iframe { flex: 1 1 auto; width: 100%; border: 0; display: block; }
       </style>
-      <header><ha-menu-button></ha-menu-button><span>Room EQ</span></header>
-      <iframe title="Room EQ" allow="microphone"></iframe>`;
+      <div class="wrap">
+        <header><ha-menu-button></ha-menu-button><span>Room EQ</span></header>
+        <iframe title="Room EQ" allow="microphone"></iframe>
+      </div>`;
     this._menu = root.querySelector('ha-menu-button');
     this._menu.hass = this._hass;
     this._menu.narrow = this._narrow;
