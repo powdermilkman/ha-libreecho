@@ -21,6 +21,9 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
+          # Brands and topics are only checked for the HACS default store;
+          # this repository is added to HACS as a custom repository.
+          ignore: brands topics
 
   tests:
     runs-on: ubuntu-latest
