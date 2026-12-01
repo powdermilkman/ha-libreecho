@@ -1,0 +1,51 @@
+"""Constants for the LibreEcho companion integration."""
+
+from __future__ import annotations
+
+from typing import Final
+
+DOMAIN: Final = "libreecho"
+
+# ESPHome builds the HA device from the satellite's project name
+# "libreecho.satellite": manufacturer "libreecho", model "satellite".
+ECHO_MANUFACTURER: Final = "libreecho"
+
+# Object ids of the entities and actions the Echo offers over ESPHome
+# (LibreEcho-UI src/adapter/esphomed.c).
+ROOM_OBJECT_ID: Final = "room"
+ROOM_EQ_SWITCH_OBJECT_ID: Final = "room_eq"
+ROOM_EQ_FILTERS_OBJECT_ID: Final = "room_eq_filters"
+ACTION_SET_ROOM_EQ: Final = "set_room_eq"
+ACTION_ROOM_EQ_SWEEP: Final = "room_eq_sweep"
+
+# The Echo stores the room as at most 48 bytes on one line, without quotes or
+# backslashes (PUT /api/v1/device).
+ROOM_MAX_BYTES: Final = 48
+
+# Room EQ limits and calibration sweep, from LibreEcho-UI src/room_eq.h. The
+# sweep is the contract between the Echo's audiod and the page's analysis.
+ROOM_EQ_MAX_FILTERS: Final = 8
+ROOM_EQ_FREQ_RANGE: Final = (20.0, 20000.0)
+ROOM_EQ_Q_RANGE: Final = (0.3, 16.0)
+ROOM_EQ_GAIN_RANGE: Final = (-15.0, 6.0)
+ROOM_EQ_SWEEP: Final = {
+    "playing": False,
+    "start_hz": 20,
+    "end_hz": 16000,
+    "sweep_ms": 3000,
+    "gap_ms": 700,
+    "lead_ms": 1000,
+    "fade_ms": 20,
+    "level_dbfs": -12,
+    "sample_rate": 48000,
+    "repeats_default": 10,
+    "repeats_max": 16,
+}
+
+PANEL_URL_PATH: Final = "libreecho-room-eq"
+PANEL_COMPONENT: Final = "libreecho-room-eq-panel"
+STATIC_URL: Final = "/libreecho_static"
+
+ISSUE_CHOOSE_ROOM: Final = "choose_room"
+ISSUE_UNKNOWN_ROOM: Final = "unknown_room"
+ISSUE_OLD_FIRMWARE: Final = "old_firmware"

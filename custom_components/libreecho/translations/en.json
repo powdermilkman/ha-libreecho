@@ -1,0 +1,63 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "LibreEcho",
+        "description": "Adds room sync, setup prompts and the Room EQ page for every LibreEcho Echo you have added with the ESPHome integration. Nothing else needs setting up."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "LibreEcho is already set up. It covers every Echo."
+    }
+  },
+  "issues": {
+    "choose_room": {
+      "title": "Which room is {name} in?",
+      "fix_flow": {
+        "step": {
+          "choose": {
+            "title": "Which room is {name} in?",
+            "description": "Pick the area this Echo is in, or type a new one. The Echo uses its room when you speak to it, and its area keeps it with that room in Home Assistant.",
+            "data": {
+              "area": "Area",
+              "new_area": "Or create a new area"
+            }
+          }
+        },
+        "error": {
+          "no_area": "Pick an area or type a new one."
+        }
+      }
+    },
+    "unknown_room": {
+      "title": "{name} says it is in \"{room}\"",
+      "fix_flow": {
+        "step": {
+          "create": {
+            "title": "{name} says it is in \"{room}\"",
+            "description": "There is no area called \"{room}\" in Home Assistant yet.",
+            "menu_options": {
+              "create_area": "Create the area \"{room}\" and put the Echo in it",
+              "choose": "Pick a different area"
+            }
+          },
+          "choose": {
+            "title": "Which room is {name} in?",
+            "description": "Pick the area this Echo is in, or type a new one. The Echo's room will be changed to match.",
+            "data": {
+              "area": "Area",
+              "new_area": "Or create a new area"
+            }
+          }
+        },
+        "error": {
+          "no_area": "Pick an area or type a new one."
+        }
+      }
+    },
+    "old_firmware": {
+      "title": "{name} needs a firmware update for room sync",
+      "description": "This Echo's firmware does not offer its room to Home Assistant yet, so its room and area cannot be kept in step. Update the Echo, then restart Home Assistant or reload the Echo in the ESPHome integration."
+    }
+  }
+}

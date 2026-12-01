@@ -1,0 +1,262 @@
+"""Room EQ: the sidebar page and the websocket commands it uses.
+
+The page (frontend/room-eq.html) is the Echo's own room tuning page from
+LibreEcho-UI, served from Home Assistant so that a phone gets a secure
+context for its microphone from Home Assistant's HTTPS address. Its transport
+calls the commands here, which use the Echo's ESPHome entities and actions:
+
+* state: the "Room EQ" switch and the "Room EQ filters" sensor
+* sweep: esphome.<node>_room_eq_sweep (repeats, 0 stops)
+* apply: esphome.<node>_set_room_eq (filters, enabled)
+
+Values are validated here with the Echo's own limits (room_eq.h) first,
+because a malformed ESPHome action makes the Echo drop Home Assistant's
+connection.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.components import panel_custom, websocket_api
+ESPHOME_DOMAIN = "esphome"
+from homeassistant.components.frontend import async_remove_panel
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+import homeassistant.helpers.config_validation as cv
+
+from .const import (
+    ACTION_ROOM_EQ_SWEEP,
+    ACTION_SET_ROOM_EQ,
+    DOMAIN,
+    PANEL_COMPONENT,
+    PANEL_URL_PATH,
+    ROOM_EQ_FREQ_RANGE,
+    ROOM_EQ_GAIN_RANGE,
+    ROOM_EQ_MAX_FILTERS,
+    ROOM_EQ_Q_RANGE,
+    ROOM_EQ_SWEEP,
+    STATIC_URL,
+)
+from .devices import Echo, async_get_echo, async_get_echoes
+
+FRONTEND_DIR = Path(__file__).parent / "frontend"
+APPLY_SETTLE_SECONDS = 3.0
+
+FILTER_SCHEMA = vol.Schema(
+    {
+        vol.Required("frequency"): vol.All(
+            vol.Coerce(float), vol.Range(*ROOM_EQ_FREQ_RANGE)
+        ),
+        vol.Required("q"): vol.All(vol.Coerce(float), vol.Range(*ROOM_EQ_Q_RANGE)),
+        vol.Required("gain_db"): vol.All(
+            vol.Coerce(float), vol.Range(*ROOM_EQ_GAIN_RANGE)
+        ),
+    }
+)
+
+
+def filters_to_list(filters: list[dict[str, float]]) -> str:
+    """The Echo's compact list "63.0,4.50,-6.5;118.5,2.00,-3.0"."""
+    out = []
+    for f in filters:
+        freq = round(f["frequency"], 1)
+        q = round(f["q"], 2)
+        gain = round(f["gain_db"], 1)
+        # Rounding can only move a value onto a limit, never past it, but a
+        # negative zero would print as "-0.0", which the Echo accepts too.
+        out.append(f"{freq:.1f},{q:.2f},{gain + 0.0:.1f}")
+    return ";".join(out)
+
+
+def list_to_filters(text: str) -> list[dict[str, float]]:
+    """Parse the Echo's compact list; anything malformed reads as none."""
+    filters: list[dict[str, float]] = []
+    if not text:
+        return filters
+    try:
+        for item in text.split(";"):
+            freq, q, gain = (float(part) for part in item.split(","))
+            filters.append({"frequency": freq, "q": q, "gain_db": gain})
+    except ValueError:
+        return []
+    return filters[:ROOM_EQ_MAX_FILTERS]
+
+
+async def async_setup_room_eq(hass: HomeAssistant) -> None:
+    """Serve the page, add it to the sidebar, register the commands."""
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    if not domain_data.get("room_eq_static"):
+        # Static paths cannot be removed, so they are registered once.
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False)]
+        )
+        websocket_api.async_register_command(hass, ws_devices)
+        websocket_api.async_register_command(hass, ws_state)
+        websocket_api.async_register_command(hass, ws_sweep)
+        websocket_api.async_register_command(hass, ws_apply)
+        domain_data["room_eq_static"] = True
+    await panel_custom.async_register_panel(
+        hass,
+        frontend_url_path=PANEL_URL_PATH,
+        webcomponent_name=PANEL_COMPONENT,
+        sidebar_title="Room EQ",
+        sidebar_icon="mdi:tune-vertical",
+        module_url=f"{STATIC_URL}/panel.js",
+        config={"page": f"{STATIC_URL}/room-eq.html"},
+        require_admin=True,
+    )
+
+
+@callback
+def async_unload_room_eq(hass: HomeAssistant) -> None:
+    """Take the page out of the sidebar."""
+    async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
+
+
+def _echo_with_room_eq(hass: HomeAssistant, device_id: str) -> Echo:
+    echo = async_get_echo(hass, device_id)
+    if echo is None:
+        raise HomeAssistantError("That Echo was not found")
+    if not echo.supports_room_eq:
+        raise HomeAssistantError(
+            f"{echo.name} has no room EQ yet. Update its firmware, and check it is "
+            "connected in the ESPHome integration."
+        )
+    return echo
+
+
+def _state(hass: HomeAssistant, echo: Echo) -> dict[str, Any]:
+    switch = hass.states.get(echo.room_eq_switch_entity_id or "")
+    sensor = hass.states.get(echo.room_eq_filters_entity_id or "")
+    available = all(
+        s is not None and s.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+        for s in (switch, sensor)
+    )
+    if not available:
+        raise HomeAssistantError(f"{echo.name} is not connected right now")
+    assert switch is not None and sensor is not None
+    return {
+        "enabled": switch.state == STATE_ON,
+        "filters": list_to_filters(sensor.state),
+        "sweep": dict(ROOM_EQ_SWEEP),
+        "owner_eq": None,
+    }
+
+
+async def _call(hass: HomeAssistant, echo: Echo, action: str, data: dict) -> None:
+    await hass.services.async_call(
+        ESPHOME_DOMAIN, f"{echo.node_name}_{action}", data, blocking=True
+    )
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "libreecho/devices"})
+@callback
+def ws_devices(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
+    """List the Echos and whether each can be tuned."""
+    connection.send_result(
+        msg["id"],
+        [
+            {
+                "device_id": echo.device_id,
+                "name": echo.name,
+                "area_id": echo.area_id,
+                "room_eq": echo.supports_room_eq,
+            }
+            for echo in async_get_echoes(hass)
+        ],
+    )
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "libreecho/room_eq/state", vol.Required("device_id"): str}
+)
+@websocket_api.async_response
+async def ws_state(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
+    """The Echo's room EQ and the calibration sweep it plays."""
+    try:
+        echo = _echo_with_room_eq(hass, msg["device_id"])
+        connection.send_result(msg["id"], _state(hass, echo))
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], "unavailable", str(err))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "libreecho/room_eq/sweep",
+        vol.Required("device_id"): str,
+        vol.Required("repeats"): vol.All(
+            vol.Coerce(int), vol.Range(0, ROOM_EQ_SWEEP["repeats_max"])
+        ),
+    }
+)
+@websocket_api.async_response
+async def ws_sweep(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
+    """Play the calibration sweep (repeats 1-16) or stop it (0)."""
+    try:
+        echo = _echo_with_room_eq(hass, msg["device_id"])
+        await _call(hass, echo, ACTION_ROOM_EQ_SWEEP, {"repeats": msg["repeats"]})
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], "failed", str(err))
+        return
+    connection.send_result(
+        msg["id"], {"playing": msg["repeats"] > 0, "repeats": msg["repeats"]}
+    )
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "libreecho/room_eq/apply",
+        vol.Required("device_id"): str,
+        vol.Optional("enabled"): cv.boolean,
+        vol.Optional("filters"): vol.All(
+            [FILTER_SCHEMA], vol.Length(max=ROOM_EQ_MAX_FILTERS)
+        ),
+    }
+)
+@websocket_api.async_response
+async def ws_apply(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
+    """Save filters and/or the on switch on the Echo, then report its state."""
+    try:
+        echo = _echo_with_room_eq(hass, msg["device_id"])
+        current = _state(hass, echo)
+        enabled = msg.get("enabled", current["enabled"])
+        filters = msg.get("filters", current["filters"])
+        compact = filters_to_list(filters)
+        await _call(
+            hass,
+            echo,
+            ACTION_SET_ROOM_EQ,
+            {"filters": compact, "enabled": 1 if enabled else 0},
+        )
+        # The entities follow audiod's status a moment later; wait so the
+        # page shows what the Echo now runs.
+        wanted = (enabled, list_to_filters(compact))
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + APPLY_SETTLE_SECONDS
+        state = _state(hass, echo)
+        while (state["enabled"], state["filters"]) != wanted and loop.time() < deadline:
+            await asyncio.sleep(0.1)
+            state = _state(hass, echo)
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], "failed", str(err))
+        return
+    connection.send_result(msg["id"], state)
