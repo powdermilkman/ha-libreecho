@@ -24,7 +24,8 @@ already has.
 
 - Home Assistant 2025.11 or later, with each Echo added through the **ESPHome** integration.
 - LibreEcho firmware with the **Room** text entity (room sync) and the **Room EQ** switch,
-  **Room EQ filters** sensor and `set_room_eq` / `room_eq_sweep` actions (Room EQ page).
+  **Room EQ filters** sensor and `set_room_eq` / `room_eq_sweep` actions (Room EQ page),
+  plus `room_ident` for finding the nearest Echo by sound.
 - For the Room EQ page on a phone: Home Assistant reachable over HTTPS (for example Home
   Assistant Cloud, or your own certificate). Browsers only allow the microphone on HTTPS.
 
@@ -53,7 +54,10 @@ unusual area name is shortened for the Echo and still matched back to its area.
 The page is LibreEcho-UI's own room tuning page (`web/room-eq.html`): `room-eq-dsp.js` and
 `room-eq.js` are copied unchanged with `scripts/sync_room_eq.sh`, and only the HTML shell
 and `ha-room-eq.js` (the Home Assistant transport) live here. The page calls these
-websocket commands, all admin only:
+websocket commands, all admin only. With more than one Echo the page asks "Which Echo?"
+first: tapping **Find** makes them all chime and picks the one the phone hears loudest.
+
+
 
 | Command | Does |
 |---|---|
@@ -61,6 +65,7 @@ websocket commands, all admin only:
 | `libreecho/room_eq/state` | `{enabled, filters, sweep, owner_eq}` for one Echo |
 | `libreecho/room_eq/sweep` | Plays the calibration sweep (`repeats` 1-16) or stops it (0) |
 | `libreecho/room_eq/apply` | Saves `filters` and/or `enabled` on the Echo |
+| `libreecho/room_eq/ident` | Makes up to 8 Echos (`device_ids`) chime at once, each in its own slot, so the page can tell which one the phone is nearest |
 
 Filters are checked against the Echo's own limits (up to 8, 20-20000 Hz, Q 0.3-16,
 -15 to +6 dB) before anything is sent, because a malformed ESPHome action makes the Echo

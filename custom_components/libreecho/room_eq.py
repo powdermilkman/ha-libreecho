@@ -8,6 +8,8 @@ calls the commands here, which use the Echo's ESPHome entities and actions:
 * state: the "Room EQ" switch and the "Room EQ filters" sensor
 * sweep: esphome.<node>_room_eq_sweep (repeats, 0 stops)
 * apply: esphome.<node>_set_room_eq (filters, enabled)
+* ident: esphome.<node>_room_ident (slot, slots) on several Echos at once,
+  so the page can hear which one the phone is nearest
 
 Values are validated here with the Echo's own limits (room_eq.h) first,
 because a malformed ESPHome action makes the Echo drop Home Assistant's
@@ -33,6 +35,7 @@ import homeassistant.helpers.config_validation as cv
 
 from .const import (
     ACTION_ROOM_EQ_SWEEP,
+    ACTION_ROOM_IDENT,
     ACTION_SET_ROOM_EQ,
     DOMAIN,
     PANEL_COMPONENT,
@@ -42,6 +45,7 @@ from .const import (
     ROOM_EQ_MAX_FILTERS,
     ROOM_EQ_Q_RANGE,
     ROOM_EQ_SWEEP,
+    ROOM_IDENT_SLOTS_MAX,
     STATIC_URL,
 )
 from .devices import Echo, async_get_echo, async_get_echoes
@@ -101,6 +105,7 @@ async def async_setup_room_eq(hass: HomeAssistant) -> None:
         websocket_api.async_register_command(hass, ws_state)
         websocket_api.async_register_command(hass, ws_sweep)
         websocket_api.async_register_command(hass, ws_apply)
+        websocket_api.async_register_command(hass, ws_ident)
         domain_data["room_eq_static"] = True
     await panel_custom.async_register_panel(
         hass,
@@ -170,7 +175,9 @@ def ws_devices(
                 "device_id": echo.device_id,
                 "name": echo.name,
                 "area_id": echo.area_id,
+                "area": echo.area_name,
                 "room_eq": echo.supports_room_eq,
+                "ident": echo.can_identify,
             }
             for echo in async_get_echoes(hass)
         ],
@@ -260,3 +267,46 @@ async def ws_apply(
         connection.send_error(msg["id"], "failed", str(err))
         return
     connection.send_result(msg["id"], state)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "libreecho/room_eq/ident",
+        vol.Required("device_ids"): vol.All(
+            [str], vol.Length(min=1, max=ROOM_IDENT_SLOTS_MAX), vol.Unique()
+        ),
+    }
+)
+@websocket_api.async_response
+async def ws_ident(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
+    """Make every listed Echo play its identifying chord at the same time.
+
+    device_ids[i] plays slot i of len(device_ids), so the page knows which
+    chord belongs to which Echo. An Echo whose firmware cannot chime yet is
+    skipped (its slot stays silent) rather than failing the others.
+    """
+    ids = msg["device_ids"]
+    echoes = []
+    for device_id in ids:
+        echo = async_get_echo(hass, device_id)
+        if echo is None:
+            connection.send_error(msg["id"], "not_found", "That Echo was not found")
+            return
+        echoes.append(echo)
+    calls = [
+        _call(hass, echo, ACTION_ROOM_IDENT, {"slot": slot, "slots": len(ids)})
+        for slot, echo in enumerate(echoes)
+        if echo.can_identify
+    ]
+    results = await asyncio.gather(*calls, return_exceptions=True)
+    failed = [r for r in results if isinstance(r, Exception)]
+    if calls and len(failed) == len(calls):
+        connection.send_error(msg["id"], "failed", str(failed[0]))
+        return
+    connection.send_result(
+        msg["id"],
+        {"asked": len(calls) - len(failed), "skipped": len(ids) - len(calls)},
+    )

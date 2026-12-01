@@ -13,9 +13,14 @@ from dataclasses import dataclass
 
 ESPHOME_DOMAIN = "esphome"
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    area_registry as ar,
+    device_registry as dr,
+    entity_registry as er,
+)
 
 from .const import (
+    ACTION_ROOM_IDENT,
     ACTION_SET_ROOM_EQ,
     ECHO_MANUFACTURER,
     ROOM_EQ_FILTERS_OBJECT_ID,
@@ -35,6 +40,8 @@ class Echo:
     room_eq_switch_entity_id: str | None
     room_eq_filters_entity_id: str | None
     node_name: str | None
+    area_name: str | None = None
+    can_identify: bool = False
 
     @property
     def supports_room_eq(self) -> bool:
@@ -103,6 +110,7 @@ def async_get_echo(hass: HomeAssistant, device_id: str) -> Echo | None:
     ):
         # Older firmware, or ESPHome has not registered the actions yet.
         node = None
+    area = ar.async_get(hass).async_get_area(device.area_id) if device.area_id else None
     return Echo(
         device_id=device.id,
         name=device.name_by_user or device.name or device.id,
@@ -115,6 +123,11 @@ def async_get_echo(hass: HomeAssistant, device_id: str) -> Echo | None:
             entities, "sensor", ROOM_EQ_FILTERS_OBJECT_ID
         ),
         node_name=node,
+        area_name=area.name if area else None,
+        # Firmware from before the "Which Echo?" chime has no room_ident.
+        can_identify=bool(
+            node and hass.services.has_service(ESPHOME_DOMAIN, f"{node}_{ACTION_ROOM_IDENT}")
+        ),
     )
 
 

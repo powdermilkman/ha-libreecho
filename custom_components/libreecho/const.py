@@ -17,6 +17,8 @@ ROOM_EQ_SWITCH_OBJECT_ID: Final = "room_eq"
 ROOM_EQ_FILTERS_OBJECT_ID: Final = "room_eq_filters"
 ACTION_SET_ROOM_EQ: Final = "set_room_eq"
 ACTION_ROOM_EQ_SWEEP: Final = "room_eq_sweep"
+ACTION_ROOM_IDENT: Final = "room_ident"
+ROOM_IDENT_SLOTS_MAX: Final = 8
 
 # The Echo stores the room as at most 48 bytes on one line, without quotes or
 # backslashes (PUT /api/v1/device).

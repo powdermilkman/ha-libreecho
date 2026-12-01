@@ -7,8 +7,9 @@
  * frame the `hass` object, and every call goes over its websocket to the
  * libreecho/* commands, which reach the Echo through ESPHome.
  *
- * This file picks the Echo, sets window.RoomEqTransport, then loads the
- * unchanged room-eq-dsp.js and room-eq.js.
+ * This file sets window.RoomEqTransport, with the optional methods that let
+ * the page list the Echos and make them chime to find the nearest one, then
+ * loads the unchanged room-eq-dsp.js and room-eq.js.
  */
 (function () {
   'use strict';
@@ -31,12 +32,33 @@
     }
   }
 
-  function transport(deviceId) {
+  /* An Echo's label on the page: its room when that names one Echo. */
+  function labels(echoes) {
+    const perArea = {};
+    for (const e of echoes) if (e.area) perArea[e.area] = (perArea[e.area] || 0) + 1;
+    return echoes.map(e => ({
+      id: e.device_id,
+      name: !e.area ? e.name : perArea[e.area] === 1 ? e.area : e.area + ' (' + e.name + ')'
+    }));
+  }
+
+  /* The page's transport, plus the optional methods room-eq.js uses to ask
+     "Which Echo?" (listEchos, identify, select, current). */
+  function transport(echoes, preselected) {
+    let deviceId = preselected || (echoes.length === 1 ? echoes[0].device_id : null);
+    const target = () => {
+      if (!deviceId) throw new Error('Pick the Echo to tune first');
+      return deviceId;
+    };
     return {
-      getState: () => ws({ type: 'libreecho/room_eq/state', device_id: deviceId }),
-      startSweep: repeats => ws({ type: 'libreecho/room_eq/sweep', device_id: deviceId, repeats }),
-      stopSweep: () => ws({ type: 'libreecho/room_eq/sweep', device_id: deviceId, repeats: 0 }),
-      apply: change => ws(Object.assign({ type: 'libreecho/room_eq/apply', device_id: deviceId }, change))
+      listEchos: async () => labels(echoes),
+      identify: list => ws({ type: 'libreecho/room_eq/ident', device_ids: list.map(e => e.id) }),
+      select: async id => { deviceId = id; remember(id); },
+      current: () => deviceId || '',
+      getState: async () => ws({ type: 'libreecho/room_eq/state', device_id: target() }),
+      startSweep: async repeats => ws({ type: 'libreecho/room_eq/sweep', device_id: target(), repeats }),
+      stopSweep: async () => ws({ type: 'libreecho/room_eq/sweep', device_id: target(), repeats: 0 }),
+      apply: async change => ws(Object.assign({ type: 'libreecho/room_eq/apply', device_id: target() }, change))
     };
   }
 
@@ -73,23 +95,11 @@
         : 'Add your Echo with the ESPHome integration first, then come back here.');
       return;
     }
+    // ?device= (from a link) or the Echo tuned last time is preselected;
+    // otherwise the page asks "Which Echo?" and can find it by sound.
     const asked = new URLSearchParams(location.search).get('device');
-    const chosen = [asked, remembered()].find(id => tunable.some(e => e.device_id === id)) || tunable[0].device_id;
-    remember(chosen);
-    if (echoes.length > 1) {
-      const select = $('#room-device');
-      for (const e of echoes) {
-        const o = document.createElement('option');
-        o.value = e.device_id;
-        o.textContent = e.room_eq ? e.name : e.name + ' (needs a firmware update)';
-        o.disabled = !e.room_eq;
-        o.selected = e.device_id === chosen;
-        select.appendChild(o);
-      }
-      select.onchange = () => { remember(select.value); location.search = '?device=' + encodeURIComponent(select.value); };
-      $('#room-pick').hidden = false;
-    }
-    self.RoomEqTransport = transport(chosen);
+    const chosen = [asked, remembered()].find(id => tunable.some(e => e.device_id === id)) || null;
+    self.RoomEqTransport = transport(tunable, chosen);
     await load('room-eq-dsp.js');
     await load('room-eq.js');
   }
