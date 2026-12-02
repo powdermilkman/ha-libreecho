@@ -49,3 +49,8 @@ STATIC_URL: Final = "/libreecho_static"
 ISSUE_CHOOSE_ROOM: Final = "choose_room"
 ISSUE_UNKNOWN_ROOM: Final = "unknown_room"
 ISSUE_OLD_FIRMWARE: Final = "old_firmware"
+
+# Music follows you: one sub-entry per person, naming the sensor that says
+# which room they are in (e.g. Bermuda's area sensor for their phone).
+SUBENTRY_MUSIC_FOLLOW: Final = "music_follow"
+CONF_LOCATION_ENTITY: Final = "location_entity_id"
