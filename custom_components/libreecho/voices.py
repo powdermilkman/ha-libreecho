@@ -26,6 +26,7 @@ from .const import (
     STATIC_URL,
     VOICES_PANEL_URL_PATH,
 )
+from .reminders import JOINERS, MESSAGE_MAX, ReminderStore
 from .speaker.embedder import MODEL_ID
 from .speaker.manager import SpeakerID
 from .speaker.store import UNNAMED_DAYS, Clip
@@ -52,6 +53,8 @@ async def async_setup_voices(hass: HomeAssistant) -> None:
             ws_delete_person,
             ws_delete_clips,
             ws_person_clips,
+            ws_add_reminder,
+            ws_delete_reminder,
         ):
             websocket_api.async_register_command(hass, command)
         domain_data["voices_static"] = True
@@ -142,6 +145,10 @@ def ws_state(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
                     "person_entity_id": p.person_entity_id,
                     "guest": p.guest,
                     "clips": counts.get(p.id, 0),
+                    "reminders": [
+                        {"id": r.id, "text": r.text, "from": r.from_name, "created": r.created}
+                        for r in _reminders(hass).pending_for(p.id)
+                    ],
                 }
                 for p in sorted(store.data.people.values(), key=lambda p: p.name.casefold())
             ],
@@ -241,6 +248,7 @@ async def ws_delete_person(hass: HomeAssistant, connection: websocket_api.Active
         connection.send_error(msg["id"], "not_found", "That person was not found")
         return
     await store.async_delete_person(msg["person_id"])
+    _reminders(hass).forget_person(msg["person_id"])
     connection.send_result(msg["id"])
 
 
@@ -268,3 +276,41 @@ def ws_person_clips(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     store = _speaker(hass).store
     clips = sorted(store.clips_of(msg["person_id"]), key=lambda c: c.created, reverse=True)
     connection.send_result(msg["id"], [_clip_json(hass, connection, c) for c in clips])
+
+
+def _reminders(hass: HomeAssistant) -> ReminderStore:
+    return hass.data[DOMAIN]["reminders"]
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "libreecho/voices/reminders/add",
+        vol.Required("person_id"): str,
+        vol.Required("text"): vol.All(str, vol.Length(min=1, max=MESSAGE_MAX)),
+    }
+)
+@callback
+def ws_add_reminder(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Leave a reminder from the page (it says it is from the signed-in user)."""
+    person = _speaker(hass).store.data.people.get(msg["person_id"])
+    if person is None or person.guest:
+        connection.send_error(msg["id"], "not_found", "That person was not found")
+        return
+    user = connection.user
+    text = msg["text"].strip()
+    if not text.casefold().startswith(JOINERS):
+        text = "to " + text  # the page asks "Remind Sam to..."
+    reminder = _reminders(hass).add(person.id, text, user.name if user else None)
+    connection.send_result(msg["id"], {"id": reminder.id})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "libreecho/voices/reminders/delete", vol.Required("reminder_id"): str}
+)
+@callback
+def ws_delete_reminder(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Delete a reminder before it is spoken."""
+    _reminders(hass).remove([msg["reminder_id"]])
+    connection.send_result(msg["id"])

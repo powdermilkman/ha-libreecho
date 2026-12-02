@@ -3,7 +3,8 @@
 Adds what the ESPHome connection alone cannot: keeps each Echo's room and its
 Home Assistant area in step, asks in Repairs when an Echo has no room, serves
 the phone-microphone Room EQ page over Home Assistant's own address, and
-(once turned on in the Voices page) works out who is speaking.
+(once turned on in the Voices page) works out who is speaking and passes on
+reminders left for them.
 """
 
 from __future__ import annotations
@@ -14,9 +15,11 @@ from pathlib import Path
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import intent
 from homeassistant.helpers.event import async_track_time_interval
 
 from .const import DOMAIN
+from .reminders import INTENT_REMIND, ReminderStore, RemindPersonIntent
 from .room_eq import async_setup_room_eq, async_unload_room_eq
 from .room_sync import RoomSync
 from .speaker.embedder import Embedder
@@ -42,6 +45,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
     speaker = SpeakerID(hass, store, Embedder(hass, base / "models"))
     hass.data.setdefault(DOMAIN, {})["speaker"] = speaker
     await store.async_clean()
+    reminders = ReminderStore(hass)
+    await reminders.async_load()
+    hass.data[DOMAIN]["reminders"] = reminders
+    intent.async_register(hass, RemindPersonIntent())
 
     async def clean(_now) -> None:
         await store.async_clean()
@@ -74,4 +81,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -
     async_unload_voices(hass)
     speaker: SpeakerID = hass.data[DOMAIN].pop("speaker")
     await speaker.store.async_flush()
+    intent.async_remove(hass, INTENT_REMIND)
+    reminders: ReminderStore = hass.data[DOMAIN].pop("reminders")
+    await reminders.async_flush()
     return True
