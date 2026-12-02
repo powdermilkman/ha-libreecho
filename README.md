@@ -19,6 +19,8 @@ adds the things ESPHome alone cannot do:
   assistant is told who is talking ("The person speaking is Sam"), each Echo gets a
   **Speaker** sensor, and a `libreecho_speaker` event fires for each command. Voices it
   does not know wait under **Who's this?** for you to name them; each clip you name helps.
+- **Reminders by person.** "Remind Sam to take the bins out": the next time an Echo
+  recognises Sam's voice, the reminder is added after the answer to whatever Sam asked.
 
 The integration never talks to an Echo directly and holds no Echo password, and no Echo
 gets a Home Assistant token. Everything goes through the ESPHome connection Home Assistant
@@ -95,6 +97,23 @@ deleted after 7 days if nobody names it; switching off "Keep clips" deletes thos
 Forgetting a person deletes all their clips. Voice ID never changes what anyone may do.
 
 Later, the Echo will make the voiceprint itself with the same model and send only that.
+
+## Reminders
+
+Ask the assistant to "remind Sam to call Mum" or "tell Sam dinner is at seven". The
+integration registers a `LibreEchoRemindPerson` intent, which Home Assistant offers to LLM
+conversation agents that use the Assist API as a tool. The reminder waits (it never
+expires) until an Echo recognises Sam through the Speaker-aware assistant, then it is
+added to the end of that answer: "...Also, Austin asked me to remind you to call Mum."
+It is said from whoever voice ID recognised when it was left, or "someone".
+
+- Only the named person hears it: never on a guest's or an unrecognised turn.
+- It works with streamed replies too: the reminder is also added to the conversation as
+  one more assistant message, which is what a streaming text-to-speech engine reads.
+- The **Voices** page lists each person's waiting reminders, deletes them, and can add one.
+- A `libreecho_reminder_delivered` event fires for each one said.
+- Needs voice ID on and the person named in **Voices**. Reminders live in
+  `.storage/libreecho.reminders`.
 
 ## Development
 

@@ -102,6 +102,25 @@
       .map(id => ({ id, name: (states[id].attributes && states[id].attributes.friendly_name) || id }));
   }
 
+  // Reminders waiting for this person: said after their next answer once an Echo recognises them.
+  function reminders(p) {
+    const box = el('div', { className: 'v-clips' });
+    for (const r of p.reminders || []) {
+      box.append(el('div', { className: 'v-actions' }, [
+        el('span', { className: 'v-meta', textContent: 'Reminder' + (r.from ? ' from ' + r.from : '') + ': ' + r.text }),
+        button('Delete', async () => { await ws({ type: 'libreecho/voices/reminders/delete', reminder_id: r.id }); load(); }, 'bad')
+      ]));
+    }
+    const text = el('input', { type: 'text', placeholder: 'Remind ' + p.name + ' to…', maxLength: 300, ariaLabel: 'New reminder for ' + p.name });
+    const add = button('Add reminder', async () => {
+      if (!text.value.trim()) { error('Type what to remind ' + p.name + ' about.'); return; }
+      await ws({ type: 'libreecho/voices/reminders/add', person_id: p.id, text: text.value.trim() });
+      load();
+    });
+    box.append(el('div', { className: 'v-actions' }, [text, add]));
+    return box;
+  }
+
   function renderPeople() {
     const list = $('#v-people-list');
     list.textContent = '';
@@ -140,7 +159,8 @@
         el('div', { className: 'v-head' }, [el('strong', { textContent: p.name }), el('span', { className: 'v-meta', textContent: (p.guest ? 'guest · ' : '') + p.clips + ' clip' + (p.clips === 1 ? '' : 's') })]),
         p.guest ? '' : el('div', { className: 'v-actions' }, [link]),
         el('div', { className: 'v-actions' }, [rename, listen, forget]),
-        clips
+        clips,
+        p.guest ? '' : reminders(p)
       ]));
     }
     $('#v-people').hidden = false;
