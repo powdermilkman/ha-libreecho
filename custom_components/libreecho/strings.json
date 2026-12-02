@@ -59,5 +59,31 @@
       "title": "{name} needs a firmware update for room sync",
       "description": "This Echo's firmware does not offer its room to Home Assistant yet, so its room and area cannot be kept in step. Update the Echo, then restart Home Assistant or reload the Echo in the ESPHome integration."
     }
+  },
+  "services": {
+    "call": {
+      "name": "Call a room",
+      "description": "Starts a live two-way intercom call from one Echo to the Echo in another room. It connects straight away.",
+      "fields": {
+        "device_id": {
+          "name": "From",
+          "description": "The Echo making the call."
+        },
+        "room": {
+          "name": "Room",
+          "description": "The room (area) to call."
+        }
+      }
+    },
+    "hang_up": {
+      "name": "Hang up",
+      "description": "Ends the Echo's intercom call on both ends.",
+      "fields": {
+        "device_id": {
+          "name": "Echo",
+          "description": "An Echo on a call."
+        }
+      }
+    }
   }
 }

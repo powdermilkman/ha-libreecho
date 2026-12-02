@@ -49,3 +49,10 @@ STATIC_URL: Final = "/libreecho_static"
 ISSUE_CHOOSE_ROOM: Final = "choose_room"
 ISSUE_UNKNOWN_ROOM: Final = "unknown_room"
 ISSUE_OLD_FIRMWARE: Final = "old_firmware"
+
+# Echo intercom (LibreEcho-UI src/adapter/intercom.h): actions and the call
+# state text sensor ("idle", "calling", "connected"); DND from UI PR #31.
+ACTION_INTERCOM_START: Final = "intercom_start"
+ACTION_INTERCOM_END: Final = "intercom_end"
+CALL_STATE_OBJECT_ID: Final = "intercom"
+DND_OBJECT_ID: Final = "do_not_disturb"

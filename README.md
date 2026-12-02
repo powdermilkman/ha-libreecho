@@ -15,6 +15,8 @@ adds the things ESPHome alone cannot do:
   phone-microphone room calibration. Because it is served from Home Assistant, your phone
   gets the microphone over Home Assistant's own HTTPS address, with no certificate warning
   from the Echo's self-signed certificate.
+- **Intercom.** "Call the kitchen" opens a live two-way call between two Echos. Home
+  Assistant only sets it up; the audio goes straight between the Echos.
 
 The integration never talks to an Echo directly and holds no Echo password, and no Echo
 gets a Home Assistant token. Everything goes through the ESPHome connection Home Assistant
@@ -65,6 +67,23 @@ websocket commands, all admin only:
 Filters are checked against the Echo's own limits (up to 8, 20-20000 Hz, Q 0.3-16,
 -15 to +6 dB) before anything is sent, because a malformed ESPHome action makes the Echo
 drop Home Assistant's connection.
+
+## Intercom
+
+Say "call the kitchen" to an Echo. The integration registers a `LibreEchoCall` intent,
+which Home Assistant offers to LLM conversation agents as a tool, and two actions for
+dashboards and automations: `libreecho.call` (from an Echo, to a room) and
+`libreecho.hang_up`.
+
+It finds the Echo in that area (by name or alias), checks it is online, not on a call and
+not in Do not disturb, makes a random session token, and calls the ESPHome action
+`intercom_start` on both Echos with each other's address. The Echos then stream audio
+straight to each other on UDP port 6055; Home Assistant is not in the audio path. The call
+connects straight away (like a drop-in) with a tone and the ring on the called Echo.
+Saying "stop", pressing the Action button, or a minute of silence on both ends hangs up.
+
+Needs LibreEcho firmware with calls (the `intercom_start` action and the call state
+sensor); older firmware gets "needs a firmware update for calls".
 
 ## Development
 
