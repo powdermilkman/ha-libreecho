@@ -2,7 +2,8 @@
 
 Adds what the ESPHome connection alone cannot: keeps each Echo's room and its
 Home Assistant area in step, asks in Repairs when an Echo has no room, serves
-the phone-microphone Room EQ page over Home Assistant's own address, and
+the phone-microphone Room EQ page over Home Assistant's own address, moves
+Music Assistant playback after the people who ask it to follow them, and
 (once turned on in the Voices page) works out who is speaking and passes on
 reminders left for them.
 """
@@ -19,6 +20,7 @@ from homeassistant.helpers import intent
 from homeassistant.helpers.event import async_track_time_interval
 
 from .const import DOMAIN
+from .music_follow import MusicFollow
 from .reminders import INTENT_REMIND, ReminderStore, RemindPersonIntent
 from .room_eq import async_setup_room_eq, async_unload_room_eq
 from .room_sync import RoomSync
@@ -27,17 +29,20 @@ from .speaker.manager import SpeakerID
 from .speaker.store import SpeakerStore
 from .voices import async_setup_voices, async_unload_voices
 
-PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR, Platform.STT]
+PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR, Platform.STT, Platform.SWITCH]
 CLEAN_INTERVAL = timedelta(hours=1)
 
 type LibreEchoConfigEntry = ConfigEntry[RoomSync]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -> bool:
-    """Start the room sync and voice ID, and add the pages."""
+    """Start the room sync, music follow and voice ID, and add the pages."""
     sync = RoomSync(hass)
     sync.async_start()
     entry.runtime_data = sync
+    follow = MusicFollow(hass, entry)
+    hass.data.setdefault(DOMAIN, {})["music_follow"] = follow
+    follow.async_start()
 
     base = Path(hass.config.path(DOMAIN))
     store = SpeakerStore(hass, base / "clips")
@@ -69,14 +74,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
 
 
 async def _options_changed(hass: HomeAssistant, entry: LibreEchoConfigEntry) -> None:
+    """Options or the people music follows changed: start again with them."""
     await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -> bool:
-    """Stop the sync and remove the pages."""
+    """Stop the sync, music follow and voice ID, and remove the pages."""
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
     entry.runtime_data.async_stop()
+    hass.data[DOMAIN].pop("music_follow").async_stop()
     async_unload_room_eq(hass)
     async_unload_voices(hass)
     speaker: SpeakerID = hass.data[DOMAIN].pop("speaker")

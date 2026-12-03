@@ -21,6 +21,9 @@ adds the things ESPHome alone cannot do:
   does not know wait under **Who's this?** for you to name them; each clip you name helps.
 - **Reminders by person.** "Remind Sam to take the bins out": the next time an Echo
   recognises Sam's voice, the reminder is added after the answer to whatever Sam asked.
+- **Music follows you.** Add a person and the sensor that says which room they are in
+  (for example Bermuda's area sensor for their phone). When they settle in another room,
+  Music Assistant moves the music there.
 
 The integration never talks to an Echo directly and holds no Echo password, and no Echo
 gets a Home Assistant token. Everything goes through the ESPHome connection Home Assistant
@@ -119,6 +122,24 @@ It is said from whoever voice ID recognised when it was left, or "someone".
 - A `libreecho_reminder_delivered` event fires for each one said.
 - Needs voice ID on and the person named in **Voices**. Reminders live in
   `.storage/libreecho.reminders`.
+## Music follows you
+
+In **Settings → Devices & services → LibreEcho**, choose **Add music follow** for each
+person: a name and a room sensor. The sensor's state should be the area they are in
+(Bermuda's `sensor.<phone>_area` works as is; an `area_id` attribute, an area id, name or
+alias all count). Each person gets a **Music follows <name>** switch, off until you turn
+it on.
+
+- When their room changes and stays the same for 30 seconds, and a Music Assistant player
+  in the room they left is playing, the queue moves to the Music Assistant player in the
+  new room (`music_assistant.transfer_queue`).
+- If someone else's sensor still puts them in the old room, the old room joins the new
+  one as a group (`media_player.join`) so they keep listening; it leaves the group once
+  nobody is left there.
+- It never moves music into a room whose Echo is in Do not disturb.
+- A player's room is its own area, its device's area, or the area of the Echo with the
+  same name (Music Assistant names an Echo's Sendspin player after the Echo).
+- A `libreecho_music_followed` event fires after each move.
 
 ## Development
 
