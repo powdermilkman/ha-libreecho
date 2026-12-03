@@ -1,5 +1,6 @@
 pytest-homeassistant-custom-component==0.13.375
 # Home Assistant's conversation component, which the speaker-aware agent uses
+gazetteer-matcher==1.1.0
 hassil==3.12.1
 home-assistant-intents==2026.10.6
 # Reference implementations the speaker model tests compare against
