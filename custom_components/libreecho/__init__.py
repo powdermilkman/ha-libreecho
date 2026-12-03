@@ -3,9 +3,9 @@
 Adds what the ESPHome connection alone cannot: keeps each Echo's room and its
 Home Assistant area in step, asks in Repairs when an Echo has no room, serves
 the phone-microphone Room EQ page over Home Assistant's own address, moves
-Music Assistant playback after the people who ask it to follow them, and
-(once turned on in the Voices page) works out who is speaking and passes on
-reminders left for them.
+Music Assistant playback after the people who ask it to follow them, sets up
+intercom calls between Echos ("call the kitchen"), and (once turned on in the
+Voices page) works out who is speaking and passes on reminders left for them.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from homeassistant.helpers import intent
 from homeassistant.helpers.event import async_track_time_interval
 
 from .const import DOMAIN
+from .intercom import async_setup_intercom, async_unload_intercom
 from .music_follow import MusicFollow
 from .reminders import INTENT_REMIND, ReminderStore, RemindPersonIntent
 from .room_eq import async_setup_room_eq, async_unload_room_eq
@@ -70,6 +71,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
         entry.async_create_background_task(
             hass, speaker.embedder.async_load(), "libreecho speaker model"
         )
+    async_setup_intercom(hass)
     return True
 
 
@@ -91,4 +93,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -
     intent.async_remove(hass, INTENT_REMIND)
     reminders: ReminderStore = hass.data[DOMAIN].pop("reminders")
     await reminders.async_flush()
+    async_unload_intercom(hass)
     return True

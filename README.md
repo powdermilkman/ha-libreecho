@@ -24,6 +24,8 @@ adds the things ESPHome alone cannot do:
 - **Music follows you.** Add a person and the sensor that says which room they are in
   (for example Bermuda's area sensor for their phone). When they settle in another room,
   Music Assistant moves the music there.
+- **Intercom.** "Call the kitchen" opens a live two-way call between two Echos. Home
+  Assistant only sets it up; the audio goes straight between the Echos.
 
 The integration never talks to an Echo directly and holds no Echo password, and no Echo
 gets a Home Assistant token. Everything goes through the ESPHome connection Home Assistant
@@ -140,6 +142,22 @@ it on.
 - A player's room is its own area, its device's area, or the area of the Echo with the
   same name (Music Assistant names an Echo's Sendspin player after the Echo).
 - A `libreecho_music_followed` event fires after each move.
+## Intercom
+
+Say "call the kitchen" to an Echo. The integration registers a `LibreEchoCall` intent,
+which Home Assistant offers to LLM conversation agents as a tool, and two actions for
+dashboards and automations: `libreecho.call` (from an Echo, to a room) and
+`libreecho.hang_up`.
+
+It finds the Echo in that area (by name or alias), checks it is online, not on a call and
+not in Do not disturb, makes a random session token, and calls the ESPHome action
+`intercom_start` on both Echos with each other's address. The Echos then stream audio
+straight to each other on UDP port 6055; Home Assistant is not in the audio path. The call
+connects straight away (like a drop-in) with a tone and the ring on the called Echo.
+Saying "stop", pressing the Action button, or a minute of silence on both ends hangs up.
+
+Needs LibreEcho firmware with calls (the `intercom_start` action and the call state
+sensor); older firmware gets "needs a firmware update for calls".
 
 ## Development
 

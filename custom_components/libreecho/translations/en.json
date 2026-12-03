@@ -112,5 +112,31 @@
         "reconfigure_successful": "Saved."
       }
     }
+  },
+  "services": {
+    "call": {
+      "name": "Call a room",
+      "description": "Starts a live two-way intercom call from one Echo to the Echo in another room. It connects straight away.",
+      "fields": {
+        "device_id": {
+          "name": "From",
+          "description": "The Echo making the call."
+        },
+        "room": {
+          "name": "Room",
+          "description": "The room (area) to call."
+        }
+      }
+    },
+    "hang_up": {
+      "name": "Hang up",
+      "description": "Ends the Echo's intercom call on both ends.",
+      "fields": {
+        "device_id": {
+          "name": "Echo",
+          "description": "An Echo on a call."
+        }
+      }
+    }
   }
 }
