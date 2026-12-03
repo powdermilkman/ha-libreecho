@@ -1,6 +1,7 @@
 /*
- * "Room EQ" sidebar panel. Hosts room-eq.html in a same-origin iframe that
- * may use the microphone, and passes Home Assistant's `hass` object to it.
+ * Sidebar panel for the LibreEcho pages (Room EQ, Voices). Hosts the page named
+ * in the panel config in a same-origin iframe that may use the microphone, and
+ * passes Home Assistant's `hass` object to it.
  */
 class LibreEchoRoomEqPanel extends HTMLElement {
   set hass(hass) {
@@ -25,6 +26,8 @@ class LibreEchoRoomEqPanel extends HTMLElement {
 
   _render() {
     if (this._frame || !this._panel) return;
+    const config = this._panel.config || {};
+    const title = config.title || 'Room EQ';
     const root = this.attachShadow({ mode: 'open' });
     root.innerHTML = `
       <style>
@@ -37,15 +40,16 @@ class LibreEchoRoomEqPanel extends HTMLElement {
         iframe { flex: 1 1 auto; width: 100%; border: 0; display: block; }
       </style>
       <div class="wrap">
-        <header><ha-menu-button></ha-menu-button><span>Room EQ</span></header>
-        <iframe title="Room EQ" allow="microphone"></iframe>
+        <header><ha-menu-button></ha-menu-button><span></span></header>
+        <iframe allow="microphone"></iframe>
       </div>`;
     this._menu = root.querySelector('ha-menu-button');
     this._menu.hass = this._hass;
     this._menu.narrow = this._narrow;
+    root.querySelector('header span').textContent = title;
     this._frame = root.querySelector('iframe');
+    this._frame.title = title;
     this._frame.hass = this._hass;
-    const config = (this._panel && this._panel.config) || {};
     this._frame.src = config.page || '/libreecho_static/room-eq.html';
   }
 }

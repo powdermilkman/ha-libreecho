@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Voices · LibreEcho</title>
+  <link rel="stylesheet" href="auth.css">
+  <link rel="stylesheet" href="room-eq.css">
+  <style>
+    .v-row{display:grid;gap:8px;padding:14px 0;border-top:1px solid var(--auth-line)}
+    .v-row:first-child{border-top:0}
+    .v-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+    .v-head strong{font-size:16px}
+    .v-meta{color:var(--auth-muted);font-size:13px}
+    .v-quote{margin:0;font-style:italic}
+    .v-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .v-actions select,.v-actions input[type=text]{flex:1 1 160px;min-width:0;padding:10px 12px;border:1px solid var(--auth-line);border-radius:12px;background:var(--auth-panel);color:var(--auth-text);font:inherit}
+    .v-btn{padding:10px 14px;border:1px solid var(--auth-line);border-radius:12px;background:var(--auth-panel-2);color:var(--auth-text);font:inherit;font-weight:700;cursor:pointer}
+    .v-btn.go{background:var(--auth-green);border-color:transparent;color:#07130c}
+    .v-btn.bad{color:var(--auth-danger)}
+    .v-btn:disabled{opacity:.55;cursor:not-allowed}
+    audio{width:100%;height:36px}
+    .v-empty{color:var(--auth-muted)}
+    .v-slider{display:grid;gap:6px;margin:14px 0}
+    .v-slider input{width:100%;accent-color:var(--auth-green)}
+    .v-clips{display:grid;gap:8px;margin-top:6px}
+    .v-error{color:var(--auth-danger);min-height:1em}
+  </style>
+</head>
+<body>
+  <main class="room-shell">
+    <header class="room-head">
+      <span class="auth-brand"><img src="mark.svg" alt=""><span><em>Libre</em>Echo</span></span>
+      <p class="auth-kicker">VOICES</p>
+      <h1>Who's speaking</h1>
+      <p class="auth-lede">Your Echos can tell the assistant who is talking. Name a voice once or twice below; each clip you name helps it recognise that person.</p>
+    </header>
+
+    <section id="v-signin" class="room-card room-warn" hidden>
+      <h2>Open this from Home Assistant</h2>
+      <p>Open <strong>Voices</strong> in the Home Assistant sidebar.</p>
+    </section>
+
+    <p id="v-error" class="v-error" role="alert"></p>
+
+    <section id="v-settings" class="room-card" hidden>
+      <h2>Voice ID</h2>
+      <p class="room-note">Off until you turn it on. Voice recordings stay in Home Assistant and are never sent anywhere else. Voices nobody has named are deleted after <span id="v-days">7</span> days. The assistant is told that recognition can be wrong, and it is never used to unlock, disarm or buy anything.</p>
+      <label class="room-check"><input id="v-enabled" type="checkbox"> Recognise who is speaking</label>
+      <label class="room-check"><input id="v-hold" type="checkbox"> Keep clips of voices nobody has named, so I can name them here</label>
+      <div class="v-slider">
+        <label for="v-threshold">How sure before naming someone: <strong id="v-threshold-text"></strong></label>
+        <input id="v-threshold" type="range" min="0.35" max="0.75" step="0.05">
+      </div>
+      <p id="v-model" class="room-note"></p>
+      <details>
+        <summary>Setting it up</summary>
+        <ol class="room-steps">
+          <li>In <strong>Settings, Devices &amp; services, LibreEcho, Configure</strong>, pick the speech-to-text engine and conversation agent you use now.</li>
+          <li>In <strong>Settings, Voice assistants</strong>, open your Echos' assistant and choose <strong>Voice ID speech-to-text</strong> and <strong>Speaker-aware assistant</strong>.</li>
+          <li>Turn on <strong>Recognise who is speaking</strong> above, then talk to an Echo. Your clips appear under "Who's this?".</li>
+        </ol>
+      </details>
+    </section>
+
+    <section id="v-inbox" class="room-card" hidden>
+      <h2>Who's this?</h2>
+      <p class="room-note">Voices the Echos did not recognise. Name each one; several clips of the same person help most.</p>
+      <div id="v-inbox-list"></div>
+    </section>
+
+    <section id="v-people" class="room-card" hidden>
+      <h2>People</h2>
+      <div id="v-people-list"></div>
+    </section>
+  </main>
+  <script src="voices.js"></script>
+</body>
+</html>

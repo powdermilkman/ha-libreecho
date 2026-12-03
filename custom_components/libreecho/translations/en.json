@@ -59,5 +59,27 @@
       "title": "{name} needs a firmware update for room sync",
       "description": "This Echo's firmware does not offer its room to Home Assistant yet, so its room and area cannot be kept in step. Update the Echo, then restart Home Assistant or reload the Echo in the ESPHome integration."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Voice ID",
+        "description": "Voice ID works out who is speaking to an Echo. Pick the speech-to-text engine and the conversation agent you normally use; LibreEcho adds a \"Voice ID speech-to-text\" engine and a \"Speaker-aware assistant\" agent that pass everything on to them. Then choose those two in your Echos' Assist pipeline, and turn voice ID on in the Voices page.",
+        "data": {
+          "stt_entity_id": "Speech-to-text engine",
+          "agent_id": "Conversation agent"
+        }
+      }
+    },
+    "error": {
+      "not_ours": "Pick your usual engine or agent, not LibreEcho's own."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "speaker": {
+        "name": "Speaker"
+      }
+    }
   }
 }

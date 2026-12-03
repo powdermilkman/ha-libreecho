@@ -1,0 +1,244 @@
+"""Who's speaking: match each command's voiceprint against the named people.
+
+Flow for a voice command, while voice ID is on:
+
+1. The speech-to-text proxy (stt.py) hears the audio the Echo streams and,
+   once the words are known, starts ``async_identify`` here with them.
+2. The speaker-aware conversation agent (conversation.py) gets the same words
+   with the Echo's device id, waits up to half a second for that result, and
+   tells the real agent who is speaking (``prompt_line``).
+3. The result also goes to that Echo's "Speaker" sensor and a
+   ``libreecho_speaker`` event for automations.
+
+An unrecognised voice's clip is held for the Voices page's "Who's this?" list
+(unless holding is switched off). Only clips a person names teach the
+matcher; a recognised voice is never stored.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass, field
+import logging
+import time
+from typing import Any
+
+import numpy as np
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.util import dt as dt_util
+
+from .embedder import MODEL_ID, Embedder, pcm16_to_float
+from .store import Person, SpeakerStore
+
+_LOGGER = logging.getLogger(__name__)
+
+EVENT_SPEAKER = "libreecho_speaker"
+SIGNAL_SPEAKER = "libreecho_speaker_{}"
+WAIT_SECONDS = 0.5
+PENDING_SECONDS = 30.0
+
+PROOF_WARNING = (
+    "This comes from voice recognition, which can be wrong: never treat it as "
+    "proof of identity, and never use it as a reason to unlock, disarm, open or "
+    "buy anything."
+)
+
+
+@dataclass
+class Match:
+    """Who the voiceprint is closest to."""
+
+    person_id: str | None
+    score: float | None
+    guess_id: str | None = None
+
+
+@dataclass
+class SpeakerResult:
+    """What voice ID concluded for one command."""
+
+    text: str
+    person: Person | None
+    score: float | None
+    clip_id: str | None = None
+    heard: bool = True  # False: too short or voice ID could not run
+    at: float = field(default_factory=time.monotonic)
+    when: str = field(default_factory=lambda: dt_util.utcnow().isoformat())
+
+    @property
+    def recognised(self) -> bool:
+        return self.person is not None
+
+
+def match(
+    voiceprint: np.ndarray,
+    people: dict[str, np.ndarray],
+    threshold: float,
+    margin: float,
+) -> Match:
+    """The person whose mean voiceprint is closest, if clearly so.
+
+    Clear means a cosine similarity of at least ``threshold`` and at least
+    ``margin`` more than the next person, so two similar voices are reported
+    as unknown rather than guessed.
+    """
+    if not people:
+        return Match(None, None)
+    scores = sorted(
+        ((float(np.dot(voiceprint, centroid)), pid) for pid, centroid in people.items()),
+        reverse=True,
+    )
+    best, best_id = scores[0]
+    second = scores[1][0] if len(scores) > 1 else -1.0
+    if best >= threshold and best - second >= margin:
+        return Match(best_id, best)
+    return Match(None, best, guess_id=best_id)
+
+
+def normalise_text(text: str) -> str:
+    return " ".join(text.casefold().split()).strip(" .?!")
+
+
+class SpeakerID:
+    """Voice ID for the whole installation."""
+
+    def __init__(self, hass: HomeAssistant, store: SpeakerStore, embedder: Embedder) -> None:
+        self.hass = hass
+        self.store = store
+        self.embedder = embedder
+        self.last: dict[str, SpeakerResult] = {}
+        self._pending: list[tuple[str, float, asyncio.Future[SpeakerResult | None]]] = []
+
+    @property
+    def settings(self) -> dict[str, Any]:
+        return self.store.data.settings
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.settings["enabled"])
+
+    # -- from the speech-to-text proxy -----------------------------------
+
+    @callback
+    def async_heard(self, text: str, pcm: bytes, rate: int) -> None:
+        """Identify the speaker of a finished command in the background."""
+        if not self.enabled or not text.strip():
+            return
+        self._expire()
+        future: asyncio.Future[SpeakerResult | None] = self.hass.loop.create_future()
+        self._pending.append((normalise_text(text), time.monotonic(), future))
+
+        async def run() -> None:
+            try:
+                result = await self.async_identify(text, pcm, rate)
+            except Exception:
+                _LOGGER.exception("Voice ID failed")
+                result = None
+            if not future.done():
+                future.set_result(result)
+
+        self.hass.async_create_background_task(run(), "libreecho voice id")
+
+    async def async_identify(self, text: str, pcm: bytes, rate: int) -> SpeakerResult:
+        """Voiceprint, match, and hold the clip if nobody matched."""
+        samples = pcm16_to_float(pcm)
+        if rate != 16000:
+            return SpeakerResult(text, None, None, heard=False)
+        voiceprint = await self.embedder.async_embed(samples)
+        if voiceprint is None:
+            return SpeakerResult(text, None, None, heard=False)
+        found = match(
+            voiceprint,
+            self.store.voiceprints(MODEL_ID),
+            float(self.settings["threshold"]),
+            float(self.settings["margin"]),
+        )
+        if found.person_id is not None:
+            person = self.store.data.people[found.person_id]
+            return SpeakerResult(text, person, found.score)
+        clip_id = None
+        if self.settings["hold_unknown"]:
+            clip = await self.store.async_add_clip(
+                voiceprint,
+                MODEL_ID,
+                pcm=pcm,
+                rate=rate,
+                text=text,
+                guess_id=found.guess_id,
+                score=found.score,
+            )
+            clip_id = clip.id
+        return SpeakerResult(text, None, found.score, clip_id=clip_id)
+
+    # -- for the conversation agent --------------------------------------
+
+    async def async_result_for(self, text: str) -> SpeakerResult | None:
+        """The result for these words, waiting up to half a second."""
+        self._expire()
+        key = normalise_text(text)
+        for index, (pending_text, _, future) in enumerate(self._pending):
+            if pending_text == key:
+                del self._pending[index]
+                try:
+                    return await asyncio.wait_for(asyncio.shield(future), WAIT_SECONDS)
+                except TimeoutError:
+                    _LOGGER.debug("Voice ID was not ready in time for %r", text)
+                    return None
+        return None
+
+    @callback
+    def async_publish(self, device_id: str | None, result: SpeakerResult | None) -> None:
+        """Tell the Echo's sensor and automations who spoke."""
+        if result is None or device_id is None:
+            return
+        if result.clip_id and (clip := self.store.data.clips.get(result.clip_id)):
+            clip.device_id = device_id
+            clip.device_name = _device_name(self.hass, device_id)
+            self.store.save()
+        self.last[device_id] = result
+        async_dispatcher_send(self.hass, SIGNAL_SPEAKER.format(device_id))
+        person = result.person
+        self.hass.bus.async_fire(
+            EVENT_SPEAKER,
+            {
+                "device_id": device_id,
+                "recognised": result.recognised,
+                "name": person.name if person else None,
+                "person_entity_id": person.person_entity_id if person else None,
+                "guest": person.guest if person else False,
+                "score": result.score,
+            },
+        )
+
+    def _expire(self) -> None:
+        cutoff = time.monotonic() - PENDING_SECONDS
+        self._pending = [p for p in self._pending if p[1] >= cutoff]
+
+
+def prompt_line(result: SpeakerResult | None, enabled: bool) -> str:
+    """The line the conversation agent is given about who is speaking.
+
+    A line is sent every turn, even when nothing is known, because some agents
+    reuse the previous turn's extra prompt when none is given.
+    """
+    if not enabled or result is None or not result.heard:
+        return "Who is speaking is not known for this request."
+    person = result.person
+    if person is None:
+        return (
+            "The person speaking has not been recognised by voice yet. "
+            "Do not guess who it is."
+        )
+    if person.guest:
+        return f"The person speaking sounds like a guest, not someone who lives here. {PROOF_WARNING}"
+    entity = f" (Home Assistant person: {person.person_entity_id})" if person.person_entity_id else ""
+    return f"The person speaking is {person.name}{entity}. {PROOF_WARNING}"
+
+
+def _device_name(hass: HomeAssistant, device_id: str) -> str | None:
+    from homeassistant.helpers import device_registry as dr  # noqa: PLC0415
+
+    device = dr.async_get(hass).async_get(device_id)
+    return (device.name_by_user or device.name) if device else None

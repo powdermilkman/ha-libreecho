@@ -141,6 +141,7 @@ class EchoFactory:
 async def echoes(hass: HomeAssistant) -> EchoFactory:
     """Factory for fake Echos; ESPHome itself is marked loaded, not run."""
     hass.config.components.add("esphome")
+    assert await async_setup_component(hass, "homeassistant", {})
     assert await async_setup_component(hass, "http", {})
     assert await async_setup_component(hass, "websocket_api", {})
     hass.config.components.update({"frontend", "panel_custom", "repairs"})
