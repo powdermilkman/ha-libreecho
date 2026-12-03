@@ -5,7 +5,8 @@ every request to the agent picked in the integration's options, adding one
 line to that agent's extra system prompt about who is speaking ("The person
 speaking is Austin ..."), then returns that agent's reply unchanged. Agents
 that ignore the extra prompt still work; the Echo's Speaker sensor and the
-``libreecho_speaker`` event carry the same answer.
+``libreecho_speaker`` event carry the same answer. Reminders left for the
+recognised person are added to the end of the reply (reminders.py).
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import CONF_AGENT, DOMAIN
+from .reminders import async_deliver
 from .speaker.manager import SpeakerID, prompt_line
 
 
@@ -66,7 +68,7 @@ class SpeakerAwareAgent(conversation.ConversationEntity):
         result = await speaker.async_result_for(user_input.text) if speaker.enabled else None
         speaker.async_publish(user_input.device_id, result)
         line = prompt_line(result, speaker.enabled)
-        return await conversation.async_converse(
+        reply = await conversation.async_converse(
             self.hass,
             user_input.text,
             user_input.conversation_id,
@@ -77,3 +79,8 @@ class SpeakerAwareAgent(conversation.ConversationEntity):
             satellite_id=user_input.satellite_id,
             extra_system_prompt=combine_prompts(line, user_input.extra_system_prompt),
         )
+        if result is not None and result.recognised:
+            await async_deliver(
+                self.hass, self.entity_id, result.person, user_input.device_id, reply
+            )
+        return reply
