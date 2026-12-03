@@ -1,0 +1,199 @@
+/*
+ * Voices page: voice ID settings, the "Who's this?" list of clips nobody has
+ * named, and the people voice ID knows. Runs in the iframe panel.js puts in
+ * Home Assistant's sidebar and talks to the libreecho/voices/* commands over
+ * Home Assistant's own websocket (hass.callWS).
+ */
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const hass = () => (window.frameElement && window.frameElement.hass) || null;
+  let state = null;
+
+  function el(tag, props, children) {
+    const node = document.createElement(tag);
+    Object.assign(node, props || {});
+    for (const child of [].concat(children || [])) node.append(child);
+    return node;
+  }
+  function button(text, onclick, cls) {
+    return el('button', { type: 'button', className: 'v-btn' + (cls ? ' ' + cls : ''), textContent: text, onclick });
+  }
+  function error(text) { $('#v-error').textContent = text || ''; }
+
+  async function ws(msg) {
+    error('');
+    try {
+      return await hass().callWS(msg);
+    } catch (e) {
+      const text = (e && e.message) || 'Home Assistant refused the request';
+      error(text);
+      throw new Error(text);
+    }
+  }
+
+  function when(iso) {
+    const d = new Date(iso);
+    return d.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  }
+
+  function audio(url) {
+    return url ? el('audio', { controls: true, preload: 'none', src: url }) : el('span', { className: 'v-meta', textContent: 'No recording kept' });
+  }
+
+  function peopleOptions(select, placeholder) {
+    select.append(el('option', { value: '', textContent: placeholder }));
+    for (const p of state.people) select.append(el('option', { value: p.id, textContent: p.guest ? p.name + ' (guest)' : p.name }));
+  }
+
+  function renderSettings() {
+    const s = state.settings;
+    $('#v-enabled').checked = !!s.enabled;
+    $('#v-hold').checked = !!s.hold_unknown;
+    $('#v-threshold').value = s.threshold;
+    $('#v-threshold-text').textContent = s.threshold <= 0.45 ? 'relaxed' : s.threshold >= 0.6 ? 'strict' : 'balanced';
+    $('#v-days').textContent = state.unnamed_days;
+    $('#v-model').textContent = state.model.ready
+      ? 'Voice model loaded (' + state.model.backend + ').'
+      : s.enabled ? 'Voice model loads with the first command.' : 'Turning this on downloads a 26 MB voice model once.';
+    $('#v-settings').hidden = false;
+  }
+
+  function renderInbox() {
+    const list = $('#v-inbox-list');
+    list.textContent = '';
+    if (!state.inbox.length) {
+      list.append(el('p', { className: 'v-empty', textContent: state.settings.enabled ? 'Nothing waiting. Unrecognised voices will show up here.' : 'Turn on voice ID to start.' }));
+    }
+    for (const clip of state.inbox) {
+      const pick = el('select', { ariaLabel: 'Who is this?' });
+      peopleOptions(pick, state.people.length ? 'Who is this?' : 'Nobody named yet');
+      pick.disabled = !state.people.length;
+      const name = el('input', { type: 'text', placeholder: 'New person', maxLength: 64, ariaLabel: 'New person' });
+      const save = button('Save', async () => {
+        const msg = { type: 'libreecho/voices/label', clip_ids: [clip.id] };
+        if (pick.value) msg.person_id = pick.value;
+        else if (name.value.trim()) msg.new_person = name.value.trim();
+        else { error('Choose who this is, or type a new name.'); return; }
+        await ws(msg);
+        load();
+      }, 'go');
+      const guest = button('A guest', async () => {
+        const g = state.people.find(p => p.guest);
+        await ws(Object.assign({ type: 'libreecho/voices/label', clip_ids: [clip.id] }, g ? { person_id: g.id } : { new_person: 'Guest', guest: true }));
+        load();
+      });
+      const drop = button('Delete', async () => { await ws({ type: 'libreecho/voices/clips/delete', clip_ids: [clip.id] }); load(); }, 'bad');
+      const meta = [when(clip.created), clip.device_name, clip.guess ? 'sounds a little like ' + clip.guess : ''].filter(Boolean).join(' · ');
+      list.append(el('div', { className: 'v-row' }, [
+        clip.text ? el('p', { className: 'v-quote', textContent: '"' + clip.text + '"' }) : '',
+        el('span', { className: 'v-meta', textContent: meta }),
+        audio(clip.audio_url),
+        el('div', { className: 'v-actions' }, [pick, name, save]),
+        el('div', { className: 'v-actions' }, [guest, drop])
+      ]));
+    }
+    $('#v-inbox').hidden = false;
+  }
+
+  function personEntities() {
+    const states = (hass() && hass().states) || {};
+    return Object.keys(states).filter(id => id.startsWith('person.')).sort()
+      .map(id => ({ id, name: (states[id].attributes && states[id].attributes.friendly_name) || id }));
+  }
+
+  // Reminders waiting for this person: said after their next answer once an Echo recognises them.
+  function reminders(p) {
+    const box = el('div', { className: 'v-clips' });
+    for (const r of p.reminders || []) {
+      box.append(el('div', { className: 'v-actions' }, [
+        el('span', { className: 'v-meta', textContent: 'Reminder' + (r.from ? ' from ' + r.from : '') + ': ' + r.text }),
+        button('Delete', async () => { await ws({ type: 'libreecho/voices/reminders/delete', reminder_id: r.id }); load(); }, 'bad')
+      ]));
+    }
+    const text = el('input', { type: 'text', placeholder: 'Remind ' + p.name + ' to…', maxLength: 300, ariaLabel: 'New reminder for ' + p.name });
+    const add = button('Add reminder', async () => {
+      if (!text.value.trim()) { error('Type what to remind ' + p.name + ' about.'); return; }
+      await ws({ type: 'libreecho/voices/reminders/add', person_id: p.id, text: text.value.trim() });
+      load();
+    });
+    box.append(el('div', { className: 'v-actions' }, [text, add]));
+    return box;
+  }
+
+  function renderPeople() {
+    const list = $('#v-people-list');
+    list.textContent = '';
+    if (!state.people.length) list.append(el('p', { className: 'v-empty', textContent: 'Nobody yet. Name a clip above to add someone.' }));
+    for (const p of state.people) {
+      const link = el('select', { ariaLabel: 'Home Assistant person' });
+      link.append(el('option', { value: '', textContent: 'Not linked to a Home Assistant person' }));
+      for (const e of personEntities()) link.append(el('option', { value: e.id, textContent: e.name, selected: e.id === p.person_entity_id }));
+      link.onchange = async () => { await ws({ type: 'libreecho/voices/person/update', person_id: p.id, person_entity_id: link.value || null }); load(); };
+      const rename = button('Rename', async () => {
+        const name = prompt('New name', p.name);
+        if (name && name.trim()) { await ws({ type: 'libreecho/voices/person/update', person_id: p.id, name: name.trim() }); load(); }
+      });
+      const clips = el('div', { className: 'v-clips', hidden: true });
+      const listen = button('Clips', async () => {
+        if (!clips.hidden) { clips.hidden = true; return; }
+        const items = await ws({ type: 'libreecho/voices/person/clips', person_id: p.id });
+        clips.textContent = '';
+        for (const c of items) {
+          clips.append(el('div', { className: 'v-row' }, [
+            el('span', { className: 'v-meta', textContent: [when(c.created), c.device_name, c.text ? '"' + c.text + '"' : ''].filter(Boolean).join(' · ') }),
+            audio(c.audio_url),
+            el('div', { className: 'v-actions' }, [
+              button('Not ' + p.name, async () => { await ws({ type: 'libreecho/voices/clips/delete', clip_ids: [c.id] }); load(); }, 'bad')
+            ])
+          ]));
+        }
+        clips.hidden = false;
+      });
+      const forget = button('Forget', async () => {
+        if (!confirm('Forget ' + p.name + ' and delete their ' + p.clips + ' clips?')) return;
+        await ws({ type: 'libreecho/voices/person/delete', person_id: p.id });
+        load();
+      }, 'bad');
+      list.append(el('div', { className: 'v-row' }, [
+        el('div', { className: 'v-head' }, [el('strong', { textContent: p.name }), el('span', { className: 'v-meta', textContent: (p.guest ? 'guest · ' : '') + p.clips + ' clip' + (p.clips === 1 ? '' : 's') })]),
+        p.guest ? '' : el('div', { className: 'v-actions' }, [link]),
+        el('div', { className: 'v-actions' }, [rename, listen, forget]),
+        clips,
+        p.guest ? '' : reminders(p)
+      ]));
+    }
+    $('#v-people').hidden = false;
+  }
+
+  async function load() {
+    state = await ws({ type: 'libreecho/voices/state' });
+    renderSettings();
+    renderInbox();
+    renderPeople();
+  }
+
+  async function setting(change) {
+    try {
+      state.settings = await ws(Object.assign({ type: 'libreecho/voices/settings' }, change));
+    } finally {
+      load();
+    }
+  }
+
+  function start() {
+    if (!window.frameElement || !hass()) { $('#v-signin').hidden = false; return; }
+    $('#v-enabled').onchange = e => {
+      $('#v-model').textContent = e.target.checked && !state.model.ready ? 'Downloading the voice model…' : '';
+      setting({ enabled: e.target.checked });
+    };
+    $('#v-hold').onchange = e => {
+      if (!e.target.checked && state.inbox.length && !confirm('Also delete the ' + state.inbox.length + ' clips waiting for a name?')) { e.target.checked = true; return; }
+      setting({ hold_unknown: e.target.checked });
+    };
+    $('#v-threshold').onchange = e => setting({ threshold: Number(e.target.value) });
+    load().catch(() => {});
+  }
+
+  start();
+})();

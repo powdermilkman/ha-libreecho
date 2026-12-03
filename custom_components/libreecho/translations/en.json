@@ -59,5 +59,84 @@
       "title": "{name} needs a firmware update for room sync",
       "description": "This Echo's firmware does not offer its room to Home Assistant yet, so its room and area cannot be kept in step. Update the Echo, then restart Home Assistant or reload the Echo in the ESPHome integration."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Voice ID",
+        "description": "Voice ID works out who is speaking to an Echo. Pick the speech-to-text engine and the conversation agent you normally use; LibreEcho adds a \"Voice ID speech-to-text\" engine and a \"Speaker-aware assistant\" agent that pass everything on to them. Then choose those two in your Echos' Assist pipeline, and turn voice ID on in the Voices page.",
+        "data": {
+          "stt_entity_id": "Speech-to-text engine",
+          "agent_id": "Conversation agent"
+        }
+      }
+    },
+    "error": {
+      "not_ours": "Pick your usual engine or agent, not LibreEcho's own."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "speaker": {
+        "name": "Speaker"
+      }
+    }
+  },
+  "config_subentries": {
+    "music_follow": {
+      "initiate_flow": {
+        "user": "Add music follow"
+      },
+      "entry_type": "Music follow",
+      "step": {
+        "user": {
+          "title": "Music follows a person",
+          "description": "When this person's room changes and stays the same for 30 seconds, music playing in Music Assistant in the room they left moves to the Music Assistant player in their new room. If someone else is still in the old room, both rooms keep playing. Each person gets a \"Music follows\" switch, off until you turn it on.",
+          "data": {
+            "name": "Name",
+            "location_entity_id": "Room sensor"
+          },
+          "data_description": {
+            "location_entity_id": "A sensor whose state is the room (area) they are in, such as Bermuda's area sensor for their phone or watch."
+          }
+        },
+        "reconfigure": {
+          "title": "Music follows a person",
+          "data": {
+            "name": "Name",
+            "location_entity_id": "Room sensor"
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "Saved."
+      }
+    }
+  },
+  "services": {
+    "call": {
+      "name": "Call a room",
+      "description": "Starts a live two-way intercom call from one Echo to the Echo in another room. It connects straight away.",
+      "fields": {
+        "device_id": {
+          "name": "From",
+          "description": "The Echo making the call."
+        },
+        "room": {
+          "name": "Room",
+          "description": "The room (area) to call."
+        }
+      }
+    },
+    "hang_up": {
+      "name": "Hang up",
+      "description": "Ends the Echo's intercom call on both ends.",
+      "fields": {
+        "device_id": {
+          "name": "Echo",
+          "description": "An Echo on a call."
+        }
+      }
+    }
   }
 }

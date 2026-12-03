@@ -24,10 +24,62 @@ async def test_devices_lists_echoes(hass, echoes, setup_integration, hass_ws_cli
     client = await hass_ws_client(hass)
     res = await ws(client, {"type": "libreecho/devices"})
     assert res["success"]
-    assert [(d["device_id"], d["room_eq"]) for d in res["result"]] == [
-        (tuned.device_id, True),
-        (old.device_id, False),
+    assert [(d["device_id"], d["room_eq"], d["ident"]) for d in res["result"]] == [
+        (tuned.device_id, True, True),
+        (old.device_id, False, False),
     ]
+
+
+async def test_devices_carry_their_room(hass, echoes, setup_integration, hass_ws_client):
+    from homeassistant.helpers import area_registry as ar
+
+    area = ar.async_get(hass).async_create("Kitchen")
+    await echoes.add("echo-kitchen", "02:00:00:00:00:01", area_id=area.id)
+    await setup_integration()
+    client = await hass_ws_client(hass)
+    res = await ws(client, {"type": "libreecho/devices"})
+    assert res["result"][0]["area"] == "Kitchen"
+
+
+async def test_ident_chimes_every_echo_in_its_slot(
+    hass, echoes, setup_integration, hass_ws_client
+):
+    a = await echoes.add("echo-a", "02:00:00:00:00:01")
+    b = await echoes.add("echo-b", "02:00:00:00:00:02")
+    old = await echoes.add("echo-c", "02:00:00:00:00:03", ident=False)
+    await setup_integration()
+    client = await hass_ws_client(hass)
+    res = await ws(
+        client,
+        {
+            "type": "libreecho/room_eq/ident",
+            "device_ids": [b.device_id, old.device_id, a.device_id],
+        },
+    )
+    assert res["success"], res
+    assert res["result"] == {"asked": 2, "skipped": 1}
+    assert b.ident_calls == [{"slot": 0, "slots": 3}]
+    assert a.ident_calls == [{"slot": 2, "slots": 3}]
+
+
+@pytest.mark.parametrize("count", [0, 9])
+async def test_ident_refuses_more_than_eight(
+    hass, echoes, setup_integration, hass_ws_client, count
+):
+    await setup_integration()
+    client = await hass_ws_client(hass)
+    res = await ws(
+        client,
+        {"type": "libreecho/room_eq/ident", "device_ids": [f"d{i}" for i in range(count)]},
+    )
+    assert not res["success"]
+
+
+async def test_ident_unknown_echo(hass, echoes, setup_integration, hass_ws_client):
+    await setup_integration()
+    client = await hass_ws_client(hass)
+    res = await ws(client, {"type": "libreecho/room_eq/ident", "device_ids": ["nope"]})
+    assert res["error"]["code"] == "not_found"
 
 
 async def test_state_reads_the_entities(hass, echoes, setup_integration, hass_ws_client):

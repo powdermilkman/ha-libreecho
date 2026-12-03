@@ -15,6 +15,17 @@ adds the things ESPHome alone cannot do:
   phone-microphone room calibration. Because it is served from Home Assistant, your phone
   gets the microphone over Home Assistant's own HTTPS address, with no certificate warning
   from the Echo's self-signed certificate.
+- **Who's speaking (voice ID).** Off until you turn it on in the **Voices** page. The
+  assistant is told who is talking ("The person speaking is Sam"), each Echo gets a
+  **Speaker** sensor, and a `libreecho_speaker` event fires for each command. Voices it
+  does not know wait under **Who's this?** for you to name them; each clip you name helps.
+- **Reminders by person.** "Remind Sam to take the bins out": the next time an Echo
+  recognises Sam's voice, the reminder is added after the answer to whatever Sam asked.
+- **Music follows you.** Add a person and the sensor that says which room they are in
+  (for example Bermuda's area sensor for their phone). When they settle in another room,
+  Music Assistant moves the music there.
+- **Intercom.** "Call the kitchen" opens a live two-way call between two Echos. Home
+  Assistant only sets it up; the audio goes straight between the Echos.
 
 The integration never talks to an Echo directly and holds no Echo password, and no Echo
 gets a Home Assistant token. Everything goes through the ESPHome connection Home Assistant
@@ -24,7 +35,8 @@ already has.
 
 - Home Assistant 2025.11 or later, with each Echo added through the **ESPHome** integration.
 - LibreEcho firmware with the **Room** text entity (room sync) and the **Room EQ** switch,
-  **Room EQ filters** sensor and `set_room_eq` / `room_eq_sweep` actions (Room EQ page).
+  **Room EQ filters** sensor and `set_room_eq` / `room_eq_sweep` actions (Room EQ page),
+  plus `room_ident` for finding the nearest Echo by sound.
 - For the Room EQ page on a phone: Home Assistant reachable over HTTPS (for example Home
   Assistant Cloud, or your own certificate). Browsers only allow the microphone on HTTPS.
 
@@ -53,7 +65,10 @@ unusual area name is shortened for the Echo and still matched back to its area.
 The page is LibreEcho-UI's own room tuning page (`web/room-eq.html`): `room-eq-dsp.js` and
 `room-eq.js` are copied unchanged with `scripts/sync_room_eq.sh`, and only the HTML shell
 and `ha-room-eq.js` (the Home Assistant transport) live here. The page calls these
-websocket commands, all admin only:
+websocket commands, all admin only. With more than one Echo the page asks "Which Echo?"
+first: tapping **Find** makes them all chime and picks the one the phone hears loudest.
+
+
 
 | Command | Does |
 |---|---|
@@ -61,10 +76,88 @@ websocket commands, all admin only:
 | `libreecho/room_eq/state` | `{enabled, filters, sweep, owner_eq}` for one Echo |
 | `libreecho/room_eq/sweep` | Plays the calibration sweep (`repeats` 1-16) or stops it (0) |
 | `libreecho/room_eq/apply` | Saves `filters` and/or `enabled` on the Echo |
+| `libreecho/room_eq/ident` | Makes up to 8 Echos (`device_ids`) chime at once, each in its own slot, so the page can tell which one the phone is nearest |
 
 Filters are checked against the Echo's own limits (up to 8, 20-20000 Hz, Q 0.3-16,
 -15 to +6 dB) before anything is sent, because a malformed ESPHome action makes the Echo
 drop Home Assistant's connection.
+
+## Voice ID
+
+1. **Settings → Devices & services → LibreEcho → Configure**: pick the speech-to-text engine
+   and conversation agent you use now.
+2. **Settings → Voice assistants**: in your Echos' assistant choose **Voice ID
+   speech-to-text** and **Speaker-aware assistant**. They pass everything on to the engine
+   and agent from step 1, so nothing else changes.
+3. Open **Voices** in the sidebar and turn on **Recognise who is speaking**. This downloads
+   the 26 MB WeSpeaker ResNet34 voice model once, from the sherpa-onnx GitHub release, and
+   checks its SHA-256.
+
+How it works: the speech-to-text proxy keeps a copy of the command audio, makes a voiceprint
+(onnxruntime when installed, otherwise a small numpy interpreter, since Home Assistant OS has
+no onnxruntime), and compares it with the voiceprints of the clips you named. A match needs a
+similarity of at least the "how sure" setting (0.5) and a clear lead (0.08) over the next
+person. The agent waits at most three seconds for the answer (a later one still reaches the sensor and event) and always adds one line to the
+real agent's extra system prompt, which says recognition can be wrong and is not proof of
+identity.
+
+Privacy: everything stays in Home Assistant (`config/libreecho/` and `.storage/libreecho.speakers`).
+A recognised voice is not stored. An unrecognised one is kept for **Who's this?** and
+deleted after 7 days if nobody names it; switching off "Keep clips" deletes those at once.
+Forgetting a person deletes all their clips. Voice ID never changes what anyone may do.
+
+Later, the Echo will make the voiceprint itself with the same model and send only that.
+
+## Reminders
+
+Ask the assistant to "remind Sam to call Mum" or "tell Sam dinner is at seven". The
+integration registers a `LibreEchoRemindPerson` intent, which Home Assistant offers to LLM
+conversation agents that use the Assist API as a tool. The reminder waits (it never
+expires) until an Echo recognises Sam through the Speaker-aware assistant, then it is
+added to the end of that answer: "...Also, Austin asked me to remind you to call Mum."
+It is said from whoever voice ID recognised when it was left, or "someone".
+
+- Only the named person hears it: never on a guest's or an unrecognised turn.
+- It works with streamed replies too: the reminder is also added to the conversation as
+  one more assistant message, which is what a streaming text-to-speech engine reads.
+- The **Voices** page lists each person's waiting reminders, deletes them, and can add one.
+- A `libreecho_reminder_delivered` event fires for each one said.
+- Needs voice ID on and the person named in **Voices**. Reminders live in
+  `.storage/libreecho.reminders`.
+## Music follows you
+
+In **Settings → Devices & services → LibreEcho**, choose **Add music follow** for each
+person: a name and a room sensor. The sensor's state should be the area they are in
+(Bermuda's `sensor.<phone>_area` works as is; an `area_id` attribute, an area id, name or
+alias all count). Each person gets a **Music follows <name>** switch, off until you turn
+it on.
+
+- When their room changes and stays the same for 30 seconds, and a Music Assistant player
+  in the room they left is playing, the queue moves to the Music Assistant player in the
+  new room (`music_assistant.transfer_queue`).
+- If someone else's sensor still puts them in the old room, the old room joins the new
+  one as a group (`media_player.join`) so they keep listening; it leaves the group once
+  nobody is left there.
+- It never moves music into a room whose Echo is in Do not disturb.
+- A player's room is its own area, its device's area, or the area of the Echo with the
+  same name (Music Assistant names an Echo's Sendspin player after the Echo).
+- A `libreecho_music_followed` event fires after each move.
+## Intercom
+
+Say "call the kitchen" to an Echo. The integration registers a `LibreEchoCall` intent,
+which Home Assistant offers to LLM conversation agents as a tool, and two actions for
+dashboards and automations: `libreecho.call` (from an Echo, to a room) and
+`libreecho.hang_up`.
+
+It finds the Echo in that area (by name or alias), checks it is online, not on a call and
+not in Do not disturb, makes a random session token, and calls the ESPHome action
+`intercom_start` on both Echos with each other's address. The Echos then stream audio
+straight to each other on UDP port 6055; Home Assistant is not in the audio path. The call
+connects straight away (like a drop-in) with a tone and the ring on the called Echo.
+Saying "stop", pressing the Action button, or a minute of silence on both ends hangs up.
+
+Needs LibreEcho firmware with calls (the `intercom_start` action and the call state
+sensor); older firmware gets "needs a firmware update for calls".
 
 ## Development
 

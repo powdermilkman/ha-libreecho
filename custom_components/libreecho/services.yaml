@@ -1,0 +1,21 @@
+call:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          filter:
+            manufacturer: libreecho
+    room:
+      required: true
+      example: Kitchen
+      selector:
+        text:
+hang_up:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          filter:
+            manufacturer: libreecho

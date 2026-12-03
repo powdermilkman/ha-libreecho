@@ -38,6 +38,7 @@ class FakeEcho:
     room_calls: list[str] = field(default_factory=list)
     eq_calls: list[dict[str, Any]] = field(default_factory=list)
     sweep_calls: list[int] = field(default_factory=list)
+    ident_calls: list[dict[str, int]] = field(default_factory=list)
 
     def set_room(self, value: str) -> None:
         """The Echo reports a room (e.g. changed in its web UI)."""
@@ -73,6 +74,7 @@ class EchoFactory:
         *,
         room: str | None = "",
         room_eq: bool = True,
+        ident: bool = True,
         area_id: str | None = None,
         manufacturer: str = "libreecho",
     ) -> FakeEcho:
@@ -91,21 +93,20 @@ class EchoFactory:
             dr.async_get(hass).async_update_device(device.id, area_id=area_id)
         echo = FakeEcho(hass, node, mac, device_id=device.id)
         reg = er.async_get(hass)
-        plain = mac.replace(":", "").lower()
         if room is not None:
             echo.room_entity = reg.async_get_or_create(
-                "text", "esphome", f"{plain}-text-room",
+                "text", "esphome", f"{mac}/0/text/Room",
                 config_entry=entry, device_id=device.id,
             ).entity_id
             self.by_room_entity[echo.room_entity] = echo
             echo.set_room(room)
         if room_eq:
             echo.switch_entity = reg.async_get_or_create(
-                "switch", "esphome", f"{plain}-switch-room_eq",
+                "switch", "esphome", f"{mac}/0/switch/Room EQ",
                 config_entry=entry, device_id=device.id,
             ).entity_id
             echo.filters_entity = reg.async_get_or_create(
-                "sensor", "esphome", f"{plain}-textsensor-room_eq_filters",
+                "sensor", "esphome", f"{mac}/0/text_sensor/Room EQ filters",
                 config_entry=entry, device_id=device.id,
             ).entity_id
             echo.set_eq(True, FILTERS)
@@ -122,6 +123,15 @@ class EchoFactory:
 
             hass.services.async_register("esphome", f"{prefix}_set_room_eq", set_room_eq)
             hass.services.async_register("esphome", f"{prefix}_room_eq_sweep", sweep)
+            if ident:
+
+                @callback
+                def room_ident(call: ServiceCall) -> None:
+                    echo.ident_calls.append(dict(call.data))
+
+                hass.services.async_register(
+                    "esphome", f"{prefix}_room_ident", room_ident
+                )
         await hass.async_block_till_done()
         return echo
 
@@ -130,6 +140,7 @@ class EchoFactory:
 async def echoes(hass: HomeAssistant) -> EchoFactory:
     """Factory for fake Echos; ESPHome itself is marked loaded, not run."""
     hass.config.components.add("esphome")
+    assert await async_setup_component(hass, "homeassistant", {})
     assert await async_setup_component(hass, "http", {})
     assert await async_setup_component(hass, "websocket_api", {})
     hass.config.components.update({"frontend", "panel_custom", "repairs"})

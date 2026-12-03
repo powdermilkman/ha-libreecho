@@ -6,25 +6,18 @@
   <title>Room EQ · LibreEcho</title>
   <link rel="stylesheet" href="auth.css">
   <link rel="stylesheet" href="room-eq.css">
-  <style>
-    .room-pick{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px}
-    .room-pick select{min-width:220px;padding:10px 12px;border:1px solid var(--auth-line);border-radius:12px;background:var(--auth-panel);color:var(--auth-text);font:inherit}
-  </style>
 </head>
 <body>
   <!-- Home Assistant shell for LibreEcho-UI's room tuning page (web/room-eq.html).
        room-eq-dsp.js and room-eq.js are copied unchanged (scripts/sync_room_eq.sh);
-       ha-room-eq.js supplies the Home Assistant transport and picks the Echo. -->
+       ha-room-eq.js supplies the Home Assistant transport, which lists the Echos
+       and makes them chime so the page can find the nearest one. -->
   <main class="room-shell">
     <header class="room-head">
       <span class="auth-brand"><img src="mark.svg" alt=""><span><em>Libre</em>Echo</span></span>
       <p class="auth-kicker">ROOM TUNING</p>
       <h1>Tune the bass to your room</h1>
       <p class="auth-lede">Your phone listens while the Echo plays a sweep. LibreEcho finds the bass notes your room makes boom and turns just those down.</p>
-      <div id="room-pick" class="room-pick" hidden>
-        <label for="room-device">Echo</label>
-        <select id="room-device"></select>
-      </div>
     </header>
 
     <section id="room-insecure" class="room-card room-warn" hidden>
@@ -42,6 +35,16 @@
     <section id="room-none" class="room-card room-warn" hidden>
       <h2>No Echo to tune</h2>
       <p id="room-none-text">Add your Echo with the ESPHome integration first.</p>
+    </section>
+
+    <section id="room-which" class="room-card" hidden>
+      <h2>Which Echo?</h2>
+      <p class="room-note">Stand in the room you want to tune and tap <strong>Find</strong>. Every Echo plays a short chime at the same time, and the one your phone hears loudest is picked.</p>
+      <div class="button-row">
+        <button id="room-find" class="auth-submit room-primary" type="button">Find</button>
+      </div>
+      <label class="room-pick">Tuning <select id="room-echo"></select></label>
+      <p id="room-which-note" class="room-note" role="status" aria-live="polite"></p>
     </section>
 
     <section id="room-main" class="room-card" hidden>

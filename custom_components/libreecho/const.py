@@ -17,6 +17,8 @@ ROOM_EQ_SWITCH_OBJECT_ID: Final = "room_eq"
 ROOM_EQ_FILTERS_OBJECT_ID: Final = "room_eq_filters"
 ACTION_SET_ROOM_EQ: Final = "set_room_eq"
 ACTION_ROOM_EQ_SWEEP: Final = "room_eq_sweep"
+ACTION_ROOM_IDENT: Final = "room_ident"
+ROOM_IDENT_SLOTS_MAX: Final = 8
 
 # The Echo stores the room as at most 48 bytes on one line, without quotes or
 # backslashes (PUT /api/v1/device).
@@ -45,7 +47,23 @@ ROOM_EQ_SWEEP: Final = {
 PANEL_URL_PATH: Final = "libreecho-room-eq"
 PANEL_COMPONENT: Final = "libreecho-room-eq-panel"
 STATIC_URL: Final = "/libreecho_static"
+VOICES_PANEL_URL_PATH: Final = "libreecho-voices"
+
+# Options: the engines voice ID wraps.
+CONF_STT_ENTITY: Final = "stt_entity_id"
+CONF_AGENT: Final = "agent_id"
 
 ISSUE_CHOOSE_ROOM: Final = "choose_room"
 ISSUE_UNKNOWN_ROOM: Final = "unknown_room"
 ISSUE_OLD_FIRMWARE: Final = "old_firmware"
+
+# Music follows you: one sub-entry per person, naming the sensor that says
+# which room they are in (e.g. Bermuda's area sensor for their phone).
+SUBENTRY_MUSIC_FOLLOW: Final = "music_follow"
+CONF_LOCATION_ENTITY: Final = "location_entity_id"
+# Echo intercom (LibreEcho-UI src/adapter/intercom.h): actions and the call
+# state text sensor ("idle", "calling", "connected"); DND from UI PR #31.
+ACTION_INTERCOM_START: Final = "intercom_start"
+ACTION_INTERCOM_END: Final = "intercom_end"
+CALL_STATE_OBJECT_ID: Final = "intercom"
+DND_OBJECT_ID: Final = "do_not_disturb"

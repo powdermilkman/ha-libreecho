@@ -55,6 +55,9 @@ class RoomSync:
         self._room_tracker: Callable[[], None] | None = None
         self._tracked: frozenset[str] = frozenset()
         self._room_entities: dict[str, str] = {}
+        # Rooms sent to an Echo (or waiting for it to come back) that its Room
+        # entity has not shown yet, by device id.
+        self._wanted: dict[str, str] = {}
 
     @callback
     def async_start(self) -> None:
@@ -109,6 +112,7 @@ class RoomSync:
     def _device_updated(self, event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
         device_id = event.data["device_id"]
         if event.data["action"] == "remove":
+            self._wanted.pop(device_id, None)
             self._clear_issues(device_id)
             self._refresh()
             return
@@ -199,6 +203,20 @@ class RoomSync:
         if echo is None:
             return
         room = new.state.strip()
+        wanted = self._wanted.get(device_id)
+        if wanted is not None:
+            if room == wanted:
+                del self._wanted[device_id]
+                return
+            old = event.data["old_state"]
+            if old is None or old.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+                # The Echo was away while its area changed here. It comes back
+                # with its old room: the area chosen meanwhile wins.
+                del self._wanted[device_id]
+                self._push_room(echo)
+                return
+            # Changed on the Echo itself since we asked: that is the newer wish.
+            del self._wanted[device_id]
         if not room:
             # Cleared on the Echo: the area stays and is pushed back; an Echo
             # with no area either is asked about.
@@ -244,18 +262,35 @@ class RoomSync:
         if area is None:
             return
         room = echo_room_name(area.name)
-        if self._echo_room(echo) == room:
+        current = self._echo_room(echo)
+        if current == room:
+            self._wanted.pop(echo.device_id, None)
+            return
+        if self._wanted.get(echo.device_id) == room:
+            # Already sent, or waiting for the Echo to come back.
+            return
+        self._wanted[echo.device_id] = room
+        if current is None:
+            # Not connected: a write now would fail. Its first state sends it.
             return
         _LOGGER.debug("Setting %s room to %s", echo.name, room)
         self.hass.async_create_task(
-            self.hass.services.async_call(
-                TEXT_DOMAIN,
-                SERVICE_SET_VALUE,
-                {ATTR_ENTITY_ID: echo.room_entity_id, ATTR_VALUE: room},
-                blocking=True,
-            ),
+            self._send_room(echo.device_id, echo.room_entity_id, room),
             eager_start=False,
         )
+
+    async def _send_room(self, device_id: str, entity_id: str, room: str) -> None:
+        try:
+            await self.hass.services.async_call(
+                TEXT_DOMAIN,
+                SERVICE_SET_VALUE,
+                {ATTR_ENTITY_ID: entity_id, ATTR_VALUE: room},
+                blocking=True,
+            )
+        except Exception as err:  # noqa: BLE001 - any failure means "try again later"
+            _LOGGER.warning("Could not set the room on %s: %s", entity_id, err)
+            if self._wanted.get(device_id) == room:
+                del self._wanted[device_id]
 
     @callback
     def _ask_for_room(self, echo: Echo) -> None:
