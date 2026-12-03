@@ -188,7 +188,7 @@ def _from_name(hass: HomeAssistant, speaker: Any, device_id: str | None) -> str 
     """Who is leaving the reminder, if voice ID just recognised them on this Echo."""
     if device_id is None:
         return None
-    result = speaker.last.get(device_id)
+    result = speaker.turn.get(device_id)
     if result is None or result.person is None or result.person.guest:
         return None
     if time.monotonic() - result.at > FROM_SECONDS:

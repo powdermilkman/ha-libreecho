@@ -97,7 +97,7 @@ How it works: the speech-to-text proxy keeps a copy of the command audio, makes 
 (onnxruntime when installed, otherwise a small numpy interpreter, since Home Assistant OS has
 no onnxruntime), and compares it with the voiceprints of the clips you named. A match needs a
 similarity of at least the "how sure" setting (0.5) and a clear lead (0.08) over the next
-person. The agent waits at most half a second for the answer and always adds one line to the
+person. The agent waits at most three seconds for the answer (a later one still reaches the sensor and event) and always adds one line to the
 real agent's extra system prompt, which says recognition can be wrong and is not proof of
 identity.
 

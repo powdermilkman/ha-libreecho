@@ -28,9 +28,8 @@ async def house(hass: HomeAssistant, echoes, setup_integration):
         esp = next(e for e in hass.config_entries.async_entries("esphome") if e.unique_id == mac)
         hass.config_entries.async_update_entry(esp, data={"host": ip})
         reg = er.async_get(hass)
-        plain = mac.replace(":", "")
-        state = reg.async_get_or_create("sensor", "esphome", f"{plain}-textsensor-intercom", config_entry=esp, device_id=echo.device_id)
-        dnd = reg.async_get_or_create("switch", "esphome", f"{plain}-switch-do_not_disturb", config_entry=esp, device_id=echo.device_id)
+        state = reg.async_get_or_create("sensor", "esphome", f"{mac}/0/text_sensor/Intercom", config_entry=esp, device_id=echo.device_id)
+        dnd = reg.async_get_or_create("switch", "esphome", f"{mac}/0/switch/Do not disturb", config_entry=esp, device_id=echo.device_id)
         hass.states.async_set(state.entity_id, "idle")
         hass.states.async_set(dnd.entity_id, "off")
         prefix = node.replace("-", "_")
@@ -104,3 +103,43 @@ async def test_old_firmware_is_told(hass, house):
     made, _ = house
     hass.services.async_remove("esphome", "echo_kitchen_intercom_start")
     assert await call(hass, made["echo-lounge"][0].device_id, "kitchen") == "The Echo in the Kitchen needs a firmware update for calls."
+
+
+async def test_a_call_that_only_half_starts_is_cancelled(hass, house):
+    made, calls = house
+
+    async def refuse(call: ServiceCall) -> None:
+        raise HomeAssistantError("not connected")
+
+    hass.services.async_register("esphome", "echo_lounge_intercom_start", refuse)
+    said = await call(hass, made["echo-lounge"][0].device_id, "kitchen")
+    assert said == "I couldn't start the call to the Kitchen."
+    assert [c["service"] for c in calls["echo-kitchen"]] == [
+        "echo_kitchen_intercom_start",
+        "echo_kitchen_intercom_end",
+    ]
+
+
+async def test_a_room_name_the_echo_cannot_hold_is_cleaned(hass, house):
+    made, calls = house
+    areas = ar.async_get(hass)
+    lounge_area = areas.async_get_area_by_name("Lounge")
+    areas.async_update(lounge_area.id, name='The "Big" Lounge')
+    await call(hass, made["echo-lounge"][0].device_id, "kitchen")
+    assert calls["echo-kitchen"][0]["peer_room"] == "The Big Lounge"
+
+
+async def test_the_llm_is_offered_the_call_tool(hass, house):
+    from homeassistant.core import Context
+    from homeassistant.helpers import llm
+
+    made, _ = house
+    api = await llm.async_get_api(
+        hass,
+        llm.LLM_API_ASSIST,
+        llm.LLMContext(
+            platform="test", context=Context(), language="en",
+            assistant="conversation", device_id=made["echo-lounge"][0].device_id,
+        ),
+    )
+    assert any(t.name == "libreecho__LibreEchoCall" for t in api.tools)

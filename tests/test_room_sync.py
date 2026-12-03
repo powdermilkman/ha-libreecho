@@ -157,3 +157,18 @@ def test_echo_room_name_fits_the_echo():
     long = "Ä" * 30  # 60 bytes
     assert echo_room_name(long) == "Ä" * 24
     assert len(echo_room_name("x" * 60).encode()) == 48
+
+
+async def test_area_changed_while_the_echo_was_away_wins(hass, echoes, setup_integration):
+    reg = ar.async_get(hass)
+    kitchen, den = reg.async_create("Kitchen"), reg.async_create("Den")
+    echo = await echoes.add("echo-m", "02:00:00:00:00:0e", room="Kitchen", area_id=kitchen.id)
+    await setup_integration()
+    hass.states.async_set(echo.room_entity, "unavailable")
+    dr.async_get(hass).async_update_device(echo.device_id, area_id=den.id)
+    await hass.async_block_till_done()
+    assert echo.room_calls == []
+    echo.set_room("Kitchen")
+    await hass.async_block_till_done()
+    assert echo.room_calls == ["Den"]
+    assert area_of(hass, echo.device_id) == den.id

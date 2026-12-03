@@ -30,7 +30,7 @@ def people(voice_id):
 def speaking(voice_id, person):
     """Make voice ID recognise this person for every request."""
 
-    async def result_for(text):
+    async def result_for(text, device_id=None):
         return SpeakerResult(text, person, 0.9)
 
     voice_id.speaker.async_result_for = result_for
@@ -112,7 +112,7 @@ async def test_offered_to_llm_agents_as_a_tool(hass: HomeAssistant, voice_id):
             device_id=voice_id.echo.device_id,
         ),
     )
-    tool = next(t for t in api.tools if t.name == "LibreEchoRemindPerson")
+    tool = next(t for t in api.tools if t.name == "libreecho__LibreEchoRemindPerson")
     assert "remind" in tool.description
     assert set(tool.parameters.schema) == {"person", "message"}
 

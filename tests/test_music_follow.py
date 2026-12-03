@@ -62,7 +62,7 @@ async def house(hass: HomeAssistant, echoes):
     echo = await echoes.add("echo-bedroom", "02:00:00:00:00:09", area_id=bedroom.id)
     esp = hass.config_entries.async_entries("esphome")[0]
     dnd = reg.async_get_or_create(
-        "switch", "esphome", "020000000009-switch-do_not_disturb",
+        "switch", "esphome", "02:00:00:00:00:09/0/switch/Do not disturb",
         config_entry=esp, device_id=echo.device_id,
     )
     hass.states.async_set(dnd.entity_id, "on")

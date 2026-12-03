@@ -292,3 +292,58 @@ async def test_stt_proxy_passes_audio_through_and_feeds_voice_id(hass, voice_id)
     assert b"".join(got) == audio
     found = await voice_id.speaker.async_result_for("Hello there.")
     assert found is not None and found.heard and found.clip_id
+
+
+async def test_a_slow_result_still_reaches_the_sensor(hass, voice_id, monkeypatch):
+    """The agent stops waiting, but the Echo's sensor and event still get it."""
+    import asyncio
+
+    from custom_components.libreecho.speaker import manager
+
+    monkeypatch.setattr(manager, "WAIT_SECONDS", 0.01)
+    speaker = voice_id.speaker
+    device = voice_id.echo.device_id
+    future = hass.loop.create_future()
+    speaker._pending.append((manager.normalise_text("lights on"), manager.time.monotonic(), future))
+    events = async_capture_events(hass, EVENT_SPEAKER)
+
+    assert await speaker.async_result_for("lights on", device) is None
+    speaker.async_publish(device, None)
+    assert speaker.turn[device] is None and not events
+
+    future.set_result(manager.SpeakerResult("lights on", None, 0.2))
+    await asyncio.sleep(0)
+    await hass.async_block_till_done()
+    assert events and events[-1].data["device_id"] == device
+    assert speaker.turn[device] is None
+    assert hass.states.get("sensor.echo_kitchen_speaker").state == "Unknown"
+
+
+async def test_voice_id_failing_never_blocks_the_answer(hass, voice_id):
+    async def boom(text, device_id=None):
+        raise RuntimeError("model gone")
+
+    voice_id.speaker.async_result_for = boom
+    reply = await _converse(hass, "what time is it", voice_id.echo.device_id)
+    assert "not known" in voice_id.agent.inputs[-1].extra_system_prompt
+    assert reply.response.speech
+
+
+async def test_unnamed_clips_are_capped(hass, voice_id, monkeypatch):
+    import numpy as np
+
+    from custom_components.libreecho.speaker import store as store_module
+
+    monkeypatch.setattr(store_module, "UNNAMED_MAX", 3)
+    store = voice_id.speaker.store
+    made = []
+    for index in range(5):
+        clip = await store.async_add_clip(
+            np.ones(4, dtype=np.float32), "m", pcm=b"\0\0" * 160, rate=16000,
+            text=f"clip {index}", guess_id=None, score=None,
+        )
+        clip.created = f"2026-12-0{index + 1}T00:00:00+00:00"
+        made.append(clip.id)
+    left = [c.id for c in store.unnamed()]
+    assert len(left) <= 4 and made[-1] in left and made[0] not in left
+    assert not store.audio_path(made[0]).exists()

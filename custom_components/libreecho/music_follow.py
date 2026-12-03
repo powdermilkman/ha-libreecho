@@ -37,12 +37,13 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 
 from .const import CONF_LOCATION_ENTITY, DOMAIN, ECHO_MANUFACTURER, SUBENTRY_MUSIC_FOLLOW
+from .devices import echo_devices, matches_object_id
 
 _LOGGER = logging.getLogger(__name__)
 
 DWELL_SECONDS = 30
 MA_PLATFORM = "music_assistant"
-DND_SUFFIX = "-switch-do_not_disturb"
+DND_OBJECT_ID = "do_not_disturb"
 EVENT_FOLLOWED = f"{DOMAIN}_music_followed"
 SIGNAL_FOLLOW_CHANGED = f"{DOMAIN}_music_follow_changed"
 
@@ -213,8 +214,8 @@ class MusicFollow:
         devices = dr.async_get(self.hass)
         echo_areas = {
             (d.name_by_user or d.name or "").casefold(): d.area_id
-            for d in devices.devices.values()
-            if d.manufacturer == ECHO_MANUFACTURER and d.area_id
+            for d in echo_devices(self.hass)
+            if d.area_id
         }
         found = []
         for entry in entities.entities.values():
@@ -243,10 +244,14 @@ class MusicFollow:
         entities = er.async_get(self.hass)
         devices = dr.async_get(self.hass)
         for entry in entities.entities.values():
-            if entry.platform != "esphome" or not entry.unique_id.endswith(DND_SUFFIX):
+            if (
+                entry.platform != "esphome"
+                or entry.domain != "switch"
+                or not matches_object_id(entry.unique_id, DND_OBJECT_ID)
+            ):
                 continue
             device = devices.async_get(entry.device_id) if entry.device_id else None
-            if device is None or device.manufacturer != ECHO_MANUFACTURER:
+            if device is None or (device.manufacturer or "").lower() != ECHO_MANUFACTURER:
                 continue
             if (entry.area_id or device.area_id) != area_id:
                 continue

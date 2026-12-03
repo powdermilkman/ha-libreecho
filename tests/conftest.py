@@ -93,21 +93,20 @@ class EchoFactory:
             dr.async_get(hass).async_update_device(device.id, area_id=area_id)
         echo = FakeEcho(hass, node, mac, device_id=device.id)
         reg = er.async_get(hass)
-        plain = mac.replace(":", "").lower()
         if room is not None:
             echo.room_entity = reg.async_get_or_create(
-                "text", "esphome", f"{plain}-text-room",
+                "text", "esphome", f"{mac}/0/text/Room",
                 config_entry=entry, device_id=device.id,
             ).entity_id
             self.by_room_entity[echo.room_entity] = echo
             echo.set_room(room)
         if room_eq:
             echo.switch_entity = reg.async_get_or_create(
-                "switch", "esphome", f"{plain}-switch-room_eq",
+                "switch", "esphome", f"{mac}/0/switch/Room EQ",
                 config_entry=entry, device_id=device.id,
             ).entity_id
             echo.filters_entity = reg.async_get_or_create(
-                "sensor", "esphome", f"{plain}-textsensor-room_eq_filters",
+                "sensor", "esphome", f"{mac}/0/text_sensor/Room EQ filters",
                 config_entry=entry, device_id=device.id,
             ).entity_id
             echo.set_eq(True, FILTERS)

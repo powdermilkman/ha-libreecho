@@ -14,7 +14,6 @@ from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -72,9 +71,9 @@ class SpeakerSensor(SensorEntity):
     def __init__(self, entry: ConfigEntry, device: dr.DeviceEntry) -> None:
         self._device_id = device.id
         self._attr_unique_id = f"{device.id}-speaker"
-        self._attr_device_info = DeviceInfo(
-            connections=device.connections, identifiers=device.identifiers
-        )
+        # The Echo's device belongs to the ESPHome integration, and a device
+        # has one owner, so this sensor is attached to it rather than claiming it.
+        self.device_entry = device
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(

@@ -1,0 +1,39 @@
+"""Offer "call a room" and "remind a person" to LLM conversation agents.
+
+Home Assistant asks each integration's llm platform for its tools; registering
+an intent alone no longer puts it in front of an agent.
+"""
+
+from __future__ import annotations
+
+from homeassistant.components.llm import LLMTools
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import intent
+from homeassistant.helpers.llm import LLM_API_ASSIST, IntentTool, LLMContext, Tool
+
+from .const import DOMAIN
+
+INTENTS = {
+    "LibreEchoCall": "Call a room",
+    "LibreEchoRemindPerson": "Remind a person",
+}
+
+
+@callback
+def async_get_tools(
+    hass: HomeAssistant, llm_context: LLMContext, api_id: str
+) -> LLMTools | None:
+    """The intents this integration has registered, as tools."""
+    if api_id != LLM_API_ASSIST:
+        return None
+    tools: list[Tool] = [
+        IntentTool(
+            f"{DOMAIN}__{handler.intent_type}",
+            handler,
+            title=INTENTS[handler.intent_type],
+            integration=DOMAIN,
+        )
+        for handler in intent.async_get(hass)
+        if handler.intent_type in INTENTS
+    ]
+    return LLMTools(tools=tools) if tools else None

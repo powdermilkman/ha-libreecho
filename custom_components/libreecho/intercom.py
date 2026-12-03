@@ -17,6 +17,7 @@ a call is not called, and the caller is told why.
 
 from __future__ import annotations
 
+import logging
 import secrets
 import socket
 
@@ -32,6 +33,7 @@ from homeassistant.helpers import (
     entity_registry as er,
     intent,
 )
+from homeassistant.helpers.service import async_register_admin_service
 
 from .const import (
     ACTION_INTERCOM_END,
@@ -40,7 +42,17 @@ from .const import (
     DND_OBJECT_ID,
     DOMAIN,
 )
-from .devices import ESPHOME_DOMAIN, _node_name, async_get_echoes, is_echo
+from .devices import (
+    ESPHOME_DOMAIN,
+    _node_name,
+    async_get_echoes,
+    esphome_entry,
+    is_echo,
+    matches_object_id,
+)
+from .rooms import echo_room_name
+
+_LOGGER = logging.getLogger(__name__)
 
 INTENT_CALL = "LibreEchoCall"
 SERVICE_CALL = "call"
@@ -75,7 +87,7 @@ def _entity_state(hass: HomeAssistant, device_id: str, domain: str, object_id: s
         if (
             entry.platform == ESPHOME_DOMAIN
             and entry.domain == domain
-            and entry.unique_id.endswith(f"-{object_id}")
+            and matches_object_id(entry.unique_id, object_id)
         ):
             state = hass.states.get(entry.entity_id)
             return state.state if state else STATE_UNAVAILABLE
@@ -84,17 +96,13 @@ def _entity_state(hass: HomeAssistant, device_id: str, domain: str, object_id: s
 
 async def _address(hass: HomeAssistant, device: dr.DeviceEntry) -> str:
     """The Echo's IPv4 address, from its ESPHome connection."""
-    for entry_id in device.config_entries:
-        entry = hass.config_entries.async_get_entry(entry_id)
-        if entry is None or entry.domain != ESPHOME_DOMAIN:
-            continue
-        host = entry.data.get("host")
-        if not host:
-            continue
+    entry = esphome_entry(hass, device)
+    host = entry.data.get("host") if entry else None
+    if host:
         try:
             infos = await hass.loop.getaddrinfo(host, None, family=socket.AF_INET)
         except OSError:
-            continue
+            infos = []
         if infos:
             return infos[0][4][0]
     raise CallError(f"I can't find {device.name_by_user or device.name} on the network.")
@@ -142,15 +150,26 @@ async def async_place_call(hass: HomeAssistant, caller_device_id: str | None, ro
     await hass.services.async_call(
         ESPHOME_DOMAIN,
         f"{target_node}_{ACTION_INTERCOM_START}",
-        {"peer": caller_ip, "token": token, "caller": False, "peer_room": caller_room},
+        {"peer": caller_ip, "token": token, "caller": False, "peer_room": echo_room_name(caller_room)},
         blocking=True,
     )
-    await hass.services.async_call(
-        ESPHOME_DOMAIN,
-        f"{caller_node}_{ACTION_INTERCOM_START}",
-        {"peer": target_ip, "token": token, "caller": True, "peer_room": room},
-        blocking=True,
-    )
+    try:
+        await hass.services.async_call(
+            ESPHOME_DOMAIN,
+            f"{caller_node}_{ACTION_INTERCOM_START}",
+            {"peer": target_ip, "token": token, "caller": True, "peer_room": echo_room_name(room)},
+            blocking=True,
+        )
+    except Exception:
+        # The other Echo is already waiting for this call: tell it to stop,
+        # so it is not left ringing for a caller that never joined.
+        try:
+            await hass.services.async_call(
+                ESPHOME_DOMAIN, f"{target_node}_{ACTION_INTERCOM_END}", {}, blocking=True
+            )
+        except Exception:  # noqa: BLE001 - it gives up by itself after a while
+            _LOGGER.debug("Could not cancel the call on %s", target_node)
+        raise CallError(f"I couldn't start the call to the {room}.") from None
     return f"Calling the {room}."
 
 
@@ -199,12 +218,14 @@ def async_setup_intercom(hass: HomeAssistant) -> None:
     async def hang_up(service: ServiceCall) -> None:
         await async_hang_up(hass, service.data["device_id"])
 
-    hass.services.async_register(
-        DOMAIN, SERVICE_CALL, call,
+    # A call opens a microphone in another room, so only administrators (and
+    # automations, which run without a user) may start one from Home Assistant.
+    async_register_admin_service(
+        hass, DOMAIN, SERVICE_CALL, call,
         schema=vol.Schema({vol.Required("device_id"): cv.string, vol.Required("room"): cv.string}),
     )
-    hass.services.async_register(
-        DOMAIN, SERVICE_HANG_UP, hang_up,
+    async_register_admin_service(
+        hass, DOMAIN, SERVICE_HANG_UP, hang_up,
         schema=vol.Schema({vol.Required("device_id"): cv.string}),
     )
 

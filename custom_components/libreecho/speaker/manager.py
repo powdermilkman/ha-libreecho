@@ -5,7 +5,7 @@ Flow for a voice command, while voice ID is on:
 1. The speech-to-text proxy (stt.py) hears the audio the Echo streams and,
    once the words are known, starts ``async_identify`` here with them.
 2. The speaker-aware conversation agent (conversation.py) gets the same words
-   with the Echo's device id, waits up to half a second for that result, and
+   with the Echo's device id, waits up to three seconds for that result, and
    tells the real agent who is speaking (``prompt_line``).
 3. The result also goes to that Echo's "Speaker" sensor and a
    ``libreecho_speaker`` event for automations.
@@ -36,7 +36,9 @@ _LOGGER = logging.getLogger(__name__)
 
 EVENT_SPEAKER = "libreecho_speaker"
 SIGNAL_SPEAKER = "libreecho_speaker_{}"
-WAIT_SECONDS = 0.5
+# Long enough for the voiceprint on a small Home Assistant box without
+# onnxruntime; a result that still misses it is published when it arrives.
+WAIT_SECONDS = 3.0
 PENDING_SECONDS = 30.0
 
 PROOF_WARNING = (
@@ -109,6 +111,7 @@ class SpeakerID:
         self.store = store
         self.embedder = embedder
         self.last: dict[str, SpeakerResult] = {}
+        self.turn: dict[str, SpeakerResult | None] = {}
         self._pending: list[tuple[str, float, asyncio.Future[SpeakerResult | None]]] = []
 
     @property
@@ -174,8 +177,14 @@ class SpeakerID:
 
     # -- for the conversation agent --------------------------------------
 
-    async def async_result_for(self, text: str) -> SpeakerResult | None:
-        """The result for these words, waiting up to half a second."""
+    async def async_result_for(
+        self, text: str, device_id: str | None = None
+    ) -> SpeakerResult | None:
+        """The result for these words, waiting up to WAIT_SECONDS.
+
+        A result that is not ready in time is not lost: it still reaches the
+        Echo's sensor, the event and the "Who's this?" clip when it arrives.
+        """
         self._expire()
         key = normalise_text(text)
         for index, (pending_text, _, future) in enumerate(self._pending):
@@ -185,13 +194,27 @@ class SpeakerID:
                     return await asyncio.wait_for(asyncio.shield(future), WAIT_SECONDS)
                 except TimeoutError:
                     _LOGGER.debug("Voice ID was not ready in time for %r", text)
+
+                    def late(done: asyncio.Future[SpeakerResult | None]) -> None:
+                        if not done.cancelled() and done.exception() is None:
+                            self.async_publish(device_id, done.result(), late=True)
+
+                    future.add_done_callback(late)
                     return None
         return None
 
     @callback
-    def async_publish(self, device_id: str | None, result: SpeakerResult | None) -> None:
+    def async_publish(
+        self, device_id: str | None, result: SpeakerResult | None, late: bool = False
+    ) -> None:
         """Tell the Echo's sensor and automations who spoke."""
-        if result is None or device_id is None:
+        if device_id is None:
+            return
+        if not late:
+            # Who is speaking on this Echo right now; None when not known, so
+            # an earlier speaker is never credited with this request.
+            self.turn[device_id] = result
+        if result is None:
             return
         if result.clip_id and (clip := self.store.data.clips.get(result.clip_id)):
             clip.device_id = device_id

@@ -11,6 +11,7 @@ recognised person are added to the end of the reply (reminders.py).
 
 from __future__ import annotations
 
+import logging
 from typing import Literal
 
 from homeassistant.components import conversation
@@ -22,6 +23,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import CONF_AGENT, DOMAIN
 from .reminders import async_deliver
 from .speaker.manager import SpeakerID, prompt_line
+
+_LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
@@ -65,8 +68,17 @@ class SpeakerAwareAgent(conversation.ConversationEntity):
     ) -> conversation.ConversationResult:
         """Find who spoke, then ask the chosen agent."""
         speaker: SpeakerID = self.hass.data[DOMAIN]["speaker"]
-        result = await speaker.async_result_for(user_input.text) if speaker.enabled else None
-        speaker.async_publish(user_input.device_id, result)
+        result = None
+        try:
+            if speaker.enabled:
+                result = await speaker.async_result_for(
+                    user_input.text, user_input.device_id
+                )
+            speaker.async_publish(user_input.device_id, result)
+        except Exception:
+            # Voice ID is an extra: the request is answered whatever it does.
+            _LOGGER.exception("Voice ID failed; answering without it")
+            result = None
         line = prompt_line(result, speaker.enabled)
         reply = await conversation.async_converse(
             self.hass,
@@ -80,7 +92,10 @@ class SpeakerAwareAgent(conversation.ConversationEntity):
             extra_system_prompt=combine_prompts(line, user_input.extra_system_prompt),
         )
         if result is not None and result.recognised:
-            await async_deliver(
-                self.hass, self.entity_id, result.person, user_input.device_id, reply
-            )
+            try:
+                await async_deliver(
+                    self.hass, self.entity_id, result.person, user_input.device_id, reply
+                )
+            except Exception:
+                _LOGGER.exception("A reminder could not be added to the reply")
         return reply

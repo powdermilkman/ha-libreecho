@@ -27,6 +27,9 @@ from .embedder import normalise
 STORAGE_KEY = "libreecho.speakers"
 STORAGE_VERSION = 1
 UNNAMED_DAYS = 7
+# The most unnamed clips kept for "Who's this?"; each is up to 15 s of audio
+# (about 0.5 MB), so a busy house cannot fill the disk within the seven days.
+UNNAMED_MAX = 60
 SAVE_DELAY = 2
 
 DEFAULT_SETTINGS: dict[str, Any] = {
@@ -169,6 +172,9 @@ class SpeakerStore:
         if pcm is not None:
             await self.hass.async_add_executor_job(self._write_wav, clip.id, pcm, rate)
         self.data.clips[clip.id] = clip
+        extra = [c.id for c in self.unnamed()[UNNAMED_MAX:]]
+        if extra:
+            await self.async_delete_clips(extra)
         self.save()
         return clip
 
