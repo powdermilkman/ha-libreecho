@@ -1,6 +1,9 @@
 {
   "domain": "libreecho",
   "name": "LibreEcho",
+  "after_dependencies": [
+    "assist_pipeline"
+  ],
   "codeowners": [
     "@powdermilkman"
   ],
@@ -22,8 +25,5 @@
     "numpy>=1.26"
   ],
   "single_config_entry": true,
-  "version": "0.1.0",
-  "after_dependencies": [
-    "assist_pipeline"
-  ]
+  "version": "0.1.0"
 }
