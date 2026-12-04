@@ -24,6 +24,11 @@
     .v-slider{display:grid;gap:6px;margin:14px 0}
     .v-slider input{width:100%;accent-color:var(--auth-green)}
     .v-clips{display:grid;gap:8px;margin-top:6px}
+    .v-check{list-style:none;margin:8px 0 14px;padding:0;display:grid;gap:8px}
+    .v-check li{display:grid;grid-template-columns:22px 1fr;gap:6px}
+    .v-check .ok{color:var(--auth-green)}
+    .v-check .no{color:var(--auth-danger)}
+    .v-check a{color:var(--auth-cyan)}
     .v-error{color:var(--auth-danger);min-height:1em}
   </style>
 </head>
@@ -53,6 +58,10 @@
         <input id="v-threshold" type="range" min="0.35" max="0.75" step="0.05">
       </div>
       <p id="v-model" class="room-note"></p>
+      <div id="v-check" hidden>
+        <h3>Is it hearing your Echos?</h3>
+        <ul id="v-check-list" class="v-check"></ul>
+      </div>
       <details>
         <summary>Setting it up</summary>
         <ol class="room-steps">

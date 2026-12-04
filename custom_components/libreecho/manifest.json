@@ -1,7 +1,9 @@
 {
   "domain": "libreecho",
   "name": "LibreEcho",
-  "codeowners": ["@powdermilkman"],
+  "codeowners": [
+    "@powdermilkman"
+  ],
   "config_flow": true,
   "dependencies": [
     "conversation",
@@ -16,7 +18,12 @@
   "integration_type": "service",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/powdermilkman/ha-libreecho/issues",
-  "requirements": ["numpy>=1.26"],
+  "requirements": [
+    "numpy>=1.26"
+  ],
   "single_config_entry": true,
-  "version": "0.1.0"
+  "version": "0.1.0",
+  "after_dependencies": [
+    "assist_pipeline"
+  ]
 }

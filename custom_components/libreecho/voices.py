@@ -29,6 +29,7 @@ from .const import (
 from .reminders import JOINERS, MESSAGE_MAX, ReminderStore
 from .speaker.embedder import MODEL_ID
 from .speaker.manager import SpeakerID
+from .speaker.setup_check import setup_status
 from .speaker.store import UNNAMED_DAYS, Clip
 
 CLIP_URL = "/api/libreecho/clips/{clip_id}"
@@ -153,6 +154,7 @@ def ws_state(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
                 for p in sorted(store.data.people.values(), key=lambda p: p.name.casefold())
             ],
             "inbox": [_clip_json(hass, connection, c) for c in store.unnamed()],
+            "setup": setup_status(hass),
         },
     )
 

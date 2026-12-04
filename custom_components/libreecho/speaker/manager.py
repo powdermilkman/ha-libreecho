@@ -112,6 +112,9 @@ class SpeakerID:
         self.embedder = embedder
         self.last: dict[str, SpeakerResult] = {}
         self.turn: dict[str, SpeakerResult | None] = {}
+        # What the Voices page's setup check shows: commands heard through
+        # the speech-to-text proxy, and why the last one was not judged.
+        self.activity: dict[str, Any] = {"count": 0, "last": None, "problem": None}
         self._pending: list[tuple[str, float, asyncio.Future[SpeakerResult | None]]] = []
 
     @property
@@ -125,6 +128,13 @@ class SpeakerID:
     # -- from the speech-to-text proxy -----------------------------------
 
     @callback
+    def note(self, problem: str | None) -> None:
+        """Record a command heard by the proxy, and what stopped it, if anything."""
+        self.activity["count"] += 1
+        self.activity["last"] = dt_util.utcnow().isoformat()
+        self.activity["problem"] = problem
+
+    @callback
     def async_heard(self, text: str, pcm: bytes, rate: int) -> None:
         """Identify the speaker of a finished command in the background."""
         if not self.enabled or not text.strip():
@@ -136,8 +146,9 @@ class SpeakerID:
         async def run() -> None:
             try:
                 result = await self.async_identify(text, pcm, rate)
-            except Exception:
+            except Exception as err:
                 _LOGGER.exception("Voice ID failed")
+                self.activity["problem"] = f"Voice ID failed: {err}"
                 result = None
             if not future.done():
                 future.set_result(result)
@@ -148,10 +159,15 @@ class SpeakerID:
         """Voiceprint, match, and hold the clip if nobody matched."""
         samples = pcm16_to_float(pcm)
         if rate != 16000:
+            self.activity["problem"] = f"The audio was {rate} Hz; voice ID needs 16 kHz."
             return SpeakerResult(text, None, None, heard=False)
         voiceprint = await self.embedder.async_embed(samples)
         if voiceprint is None:
+            self.activity["problem"] = (
+                "The command was too short to recognise a voice (under a second of speech)."
+            )
             return SpeakerResult(text, None, None, heard=False)
+        self.activity["problem"] = None
         found = match(
             voiceprint,
             self.store.voiceprints(MODEL_ID),

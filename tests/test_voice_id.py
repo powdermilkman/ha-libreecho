@@ -347,3 +347,62 @@ async def test_unnamed_clips_are_capped(hass, voice_id, monkeypatch):
     left = [c.id for c in store.unnamed()]
     assert len(left) <= 4 and made[-1] in left and made[0] not in left
     assert not store.audio_path(made[0]).exists()
+
+
+async def test_setup_check_says_what_is_missing(hass, voice_id, hass_ws_client, monkeypatch):
+    """Voice ID on but the Echo's assistant does not use LibreEcho's engine."""
+    from types import SimpleNamespace as NS
+
+    from custom_components.libreecho.speaker import setup_check
+
+    client = await hass_ws_client(hass)
+    setup = (await ws(client, {"type": "libreecho/voices/state"}))["result"]["setup"]
+    assert setup["stt_chosen"] and setup["agent_chosen"]
+    assert setup["agent_entity_id"] == AGENT_ENTITY
+    [echo] = setup["echoes"]
+    assert echo["uses_stt"] is False and echo["uses_agent"] is False
+    assert setup["heard"] == {"count": 0, "last": None, "problem": None}
+
+    stt_id = setup["stt_entity_id"]
+    usual = NS(name="Home", stt_engine="stt.whisper", conversation_engine="conversation.deepseek")
+    voice = NS(name="Voice ID", stt_engine=stt_id, conversation_engine=AGENT_ENTITY)
+    pipelines = {"Home": usual, "Voice ID": voice}
+    monkeypatch.setattr(setup_check, "_pipelines", lambda hass: (pipelines, usual))
+    [echo] = setup_check.setup_status(hass)["echoes"]
+    assert (echo["pipeline"], echo["preferred"], echo["uses_stt"]) == ("Home", True, False)
+    monkeypatch.setattr(setup_check, "_pipelines", lambda hass: (pipelines, voice))
+    [echo] = setup_check.setup_status(hass)["echoes"]
+    assert echo["uses_stt"] and echo["uses_agent"]
+
+
+async def test_heard_commands_and_problems_are_counted(hass, voice_id):
+    proxy = VoiceIdSpeechToText(voice_id.entry)
+    proxy.hass = hass
+
+    class Target:
+        async def internal_async_process_audio_stream(self, metadata, stream):
+            async for _ in stream:
+                pass
+            return stt.SpeechResult("hello", stt.SpeechResultState.SUCCESS)
+
+    proxy._target = lambda: Target()
+
+    def meta(codec):
+        return stt.SpeechMetadata(
+            language="en", format=stt.AudioFormats.WAV, codec=codec,
+            bit_rate=stt.AudioBitRates.BITRATE_16, sample_rate=stt.AudioSampleRates.SAMPLERATE_16000,
+            channel=stt.AudioChannels.CHANNEL_MONO,
+        )
+
+    async def stream(audio):
+        yield audio
+
+    await proxy.async_process_audio_stream(meta(stt.AudioCodecs.OPUS), stream(voice(1000)))
+    activity = voice_id.speaker.activity
+    assert activity["count"] == 1 and "not 16-bit mono PCM" in activity["problem"]
+    await proxy.async_process_audio_stream(meta(stt.AudioCodecs.PCM), stream(voice(1000, 0.5)))
+    await voice_id.speaker.async_result_for("hello")
+    assert activity["count"] == 2 and "too short" in activity["problem"]
+    await proxy.async_process_audio_stream(meta(stt.AudioCodecs.PCM), stream(voice(1000)))
+    await voice_id.speaker.async_result_for("hello")
+    assert activity["count"] == 3 and activity["problem"] is None

@@ -56,7 +56,40 @@
     $('#v-model').textContent = state.model.ready
       ? 'Voice model loaded (' + state.model.backend + ').'
       : s.enabled ? 'Voice model loads with the first command.' : 'Turning this on downloads a 26 MB voice model once.';
+    renderCheck();
     $('#v-settings').hidden = false;
+  }
+
+  /* "Is it hearing your Echos?": turning voice ID on only changes a setting;
+     it hears nothing until each Echo's assistant uses LibreEcho's engine. */
+  function checkLine(ok, parts) {
+    return el('li', {}, [el('span', { className: ok ? 'ok' : 'no', textContent: ok ? '✓' : '✗', ariaLabel: ok ? 'Done' : 'Not done' }), el('span', {}, parts)]);
+  }
+  function link(text, href) { return el('a', { href, target: '_top', textContent: text }); }
+
+  function renderCheck() {
+    const box = $('#v-check'), list = $('#v-check-list'), c = state.setup;
+    box.hidden = !state.settings.enabled || !c;
+    if (box.hidden) return;
+    list.textContent = '';
+    const chosen = c.stt_chosen && c.agent_chosen;
+    list.append(checkLine(chosen, chosen
+      ? ['Your usual speech-to-text engine and conversation agent are chosen in LibreEcho.']
+      : ['Choose your usual ', c.stt_chosen ? '' : 'speech-to-text engine', c.stt_chosen || c.agent_chosen ? '' : ' and ', c.agent_chosen ? '' : 'conversation agent', ' in ', link('LibreEcho, Configure', '/config/integrations/integration/libreecho'), '. That adds "Voice ID speech-to-text" and "Speaker-aware assistant".']));
+    if (!c.echoes.length) list.append(checkLine(false, ['No Echo found. Add your Echo with the ESPHome integration.']));
+    for (const e of c.echoes) {
+      const where = e.pipeline ? 'the "' + e.pipeline + '" assistant' + (e.preferred ? ' (your preferred one)' : '') : 'no assistant';
+      if (e.uses_stt && e.uses_agent) {
+        list.append(checkLine(true, [e.name + ' uses ' + where + ', which hears voices and tells the assistant who is speaking.']));
+        continue;
+      }
+      const missing = [e.uses_stt ? '' : '"Voice ID speech-to-text" as its speech-to-text', !e.uses_stt && !e.uses_agent ? ' and ' : '', e.uses_agent ? '' : '"Speaker-aware assistant" as its conversation agent'].join('');
+      list.append(checkLine(false, [e.name + ' uses ' + where + '. In ', link('Voice assistants', '/config/voice-assistants/assistants'), ', choose ' + missing + (e.uses_stt ? '' : '. Until then this Echo\'s voice is never heard') + '.']));
+    }
+    const h = c.heard;
+    list.append(checkLine(h.count > 0 && !h.problem, h.count
+      ? ['Heard ' + h.count + ' command' + (h.count === 1 ? '' : 's') + ' since Home Assistant started, the last ' + when(h.last) + '.' + (h.problem ? ' ' + h.problem : '')]
+      : ['No commands heard yet. Talk to an Echo once the steps above are done.']));
   }
 
   function renderInbox() {
@@ -173,6 +206,20 @@
     renderPeople();
   }
 
+  /* New clips and the setup check update by themselves, but never while
+     someone is typing, choosing or listening. */
+  const shape = s => JSON.stringify([s.inbox.map(c => c.id), s.people.map(p => [p.id, p.name, p.clips]), s.setup]);
+  async function refresh() {
+    if (document.hidden || !state) return;
+    const busy = document.activeElement && document.activeElement !== document.body;
+    const playing = [...document.querySelectorAll('audio')].some(a => !a.paused);
+    if (busy || playing) return;
+    try {
+      const next = await hass().callWS({ type: 'libreecho/voices/state' });
+      if (shape(next) !== shape(state)) { state = next; renderSettings(); renderInbox(); renderPeople(); }
+    } catch (_) { /* shown on the next action */ }
+  }
+
   async function setting(change) {
     try {
       state.settings = await ws(Object.assign({ type: 'libreecho/voices/settings' }, change));
@@ -193,6 +240,7 @@
     };
     $('#v-threshold').onchange = e => setting({ threshold: Number(e.target.value) });
     load().catch(() => {});
+    setInterval(refresh, 10000);
   }
 
   start();
