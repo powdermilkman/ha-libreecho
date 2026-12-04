@@ -17,7 +17,6 @@ from homeassistant.helpers import entity_registry as er
 from ..const import CONF_AGENT, CONF_STT_ENTITY, DOMAIN
 from ..devices import echo_devices
 
-PIPELINE_SELECT_SUFFIX = "-pipeline"  # ESPHome's "Assistant" select per device
 OPTION_PREFERRED = "preferred"
 
 
@@ -43,17 +42,24 @@ def _pipelines(hass: HomeAssistant) -> tuple[dict[str, Any], Any]:
 
 
 @callback
-def _chosen_pipeline_name(hass: HomeAssistant, device_id: str) -> str | None:
-    """The option of the Echo's "Assistant" select, e.g. "preferred"."""
+def _chosen_pipeline_names(hass: HomeAssistant, device_id: str) -> list[str | None]:
+    """The options of the Echo's "Assistant" selects, e.g. ["subtly", "preferred"].
+
+    An Echo with two wake words has one select per wake word
+    ("<mac>-pipeline", "<mac>-pipeline_2"); a command can go to either.
+    """
+    found = []
     for entity in er.async_entries_for_device(er.async_get(hass), device_id):
+        tail = entity.unique_id.rsplit("-", 1)[-1]
         if (
             entity.domain == "select"
             and entity.platform == "esphome"
-            and entity.unique_id.endswith(PIPELINE_SELECT_SUFFIX)
+            and (tail == "pipeline" or tail.startswith("pipeline_"))
         ):
             state = hass.states.get(entity.entity_id)
-            return state.state if state else None
-    return None
+            if state is None or state.state not in ("unavailable", "unknown"):
+                found.append((entity.unique_id, state.state if state else None))
+    return [name for _, name in sorted(found)] or [None]
 
 
 @callback
@@ -67,29 +73,33 @@ def setup_status(hass: HomeAssistant) -> dict[str, Any]:
 
     echoes = []
     for device in echo_devices(hass):
-        chosen = _chosen_pipeline_name(hass, device.id)
-        pipeline = (
-            preferred
-            if chosen in (None, OPTION_PREFERRED)
-            else by_name.get(chosen)
-        )
-        echoes.append(
-            {
-                "name": device.name_by_user or device.name or device.id,
-                "pipeline": pipeline.name if pipeline else chosen,
-                "preferred": chosen in (None, OPTION_PREFERRED),
-                "uses_stt": bool(pipeline and stt_id and pipeline.stt_engine == stt_id),
-                "uses_agent": bool(
-                    pipeline and agent_id and pipeline.conversation_engine == agent_id
-                ),
-            }
-        )
+        name = device.name_by_user or device.name or device.id
+        seen = set()
+        for chosen in _chosen_pipeline_names(hass, device.id):
+            pipeline = (
+                preferred if chosen in (None, OPTION_PREFERRED) else by_name.get(chosen)
+            )
+            key = pipeline.name if pipeline else chosen
+            if key in seen:
+                continue
+            seen.add(key)
+            echoes.append(
+                {
+                    "name": name,
+                    "pipeline": key,
+                    "preferred": chosen in (None, OPTION_PREFERRED),
+                    "uses_stt": bool(pipeline and stt_id and pipeline.stt_engine == stt_id),
+                    "uses_agent": bool(
+                        pipeline and agent_id and pipeline.conversation_engine == agent_id
+                    ),
+                }
+            )
     speaker = hass.data[DOMAIN]["speaker"]
     return {
         "stt_chosen": bool(options.get(CONF_STT_ENTITY)),
         "agent_chosen": bool(options.get(CONF_AGENT)),
         "stt_entity_id": stt_id,
         "agent_entity_id": agent_id,
-        "echoes": sorted(echoes, key=lambda e: e["name"].casefold()),
+        "echoes": sorted(echoes, key=lambda e: (e["name"].casefold(), e["pipeline"] or "")),
         "heard": dict(speaker.activity),
     }
