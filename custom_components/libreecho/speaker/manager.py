@@ -41,8 +41,15 @@ SIGNAL_SPEAKER = "libreecho_speaker_{}"
 WAIT_SECONDS = 3.0
 PENDING_SECONDS = 30.0
 
+# Follow-ups keep one conversation, so an earlier turn may have said "not
+# recognised" (before the voice was named). Each line says it is the current
+# answer, or models stick with what they said before.
+CURRENT = (
+    "This is from voice recognition for this request and replaces anything said "
+    "earlier in this conversation about who is speaking."
+)
 PROOF_WARNING = (
-    "This comes from voice recognition, which can be wrong: never treat it as "
+    "Voice recognition can be wrong: never treat it as "
     "proof of identity, and never use it as a reason to unlock, disarm, open or "
     "buy anything."
 )
@@ -267,13 +274,19 @@ def prompt_line(result: SpeakerResult | None, enabled: bool) -> str:
     person = result.person
     if person is None:
         return (
-            "The person speaking has not been recognised by voice yet. "
+            "The person speaking has not been recognised by voice for this request. "
             "Do not guess who it is."
         )
     if person.guest:
-        return f"The person speaking sounds like a guest, not someone who lives here. {PROOF_WARNING}"
+        return (
+            "The person speaking sounds like a guest, not someone who lives here. "
+            f"{CURRENT} {PROOF_WARNING}"
+        )
     entity = f" (Home Assistant person: {person.person_entity_id})" if person.person_entity_id else ""
-    return f"The person speaking is {person.name}{entity}. {PROOF_WARNING}"
+    return (
+        f"The person speaking is {person.name}{entity}. {CURRENT} "
+        f"You can call them {person.name}. {PROOF_WARNING}"
+    )
 
 
 def _device_name(hass: HomeAssistant, device_id: str) -> str | None:

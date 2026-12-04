@@ -259,6 +259,8 @@ def test_prompt_lines():
     sam = Person("1", "Sam")
     guest = Person("2", "Guest", guest=True)
     assert prompt_line(SpeakerResult("x", sam, 0.8), True).startswith("The person speaking is Sam. ")
+    # Follow-ups share a conversation that may have said "not recognised" before.
+    assert "replaces anything said earlier" in prompt_line(SpeakerResult("x", sam, 0.8), True)
     assert "guest" in prompt_line(SpeakerResult("x", guest, 0.8), True)
     assert "not known" in prompt_line(SpeakerResult("x", sam, 0.8), False)
     assert "not known" in prompt_line(None, True)

@@ -80,6 +80,7 @@ class SpeakerAwareAgent(conversation.ConversationEntity):
             _LOGGER.exception("Voice ID failed; answering without it")
             result = None
         line = prompt_line(result, speaker.enabled)
+        _LOGGER.debug("Telling %s: %s", self._target, line)
         reply = await conversation.async_converse(
             self.hass,
             user_input.text,
