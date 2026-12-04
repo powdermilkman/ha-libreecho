@@ -41,8 +41,15 @@ SIGNAL_SPEAKER = "libreecho_speaker_{}"
 WAIT_SECONDS = 3.0
 PENDING_SECONDS = 30.0
 
+# Follow-ups keep one conversation, so an earlier turn may have said "not
+# recognised" (before the voice was named). Each line says it is the current
+# answer, or models stick with what they said before.
+CURRENT = (
+    "This is from voice recognition for this request and replaces anything said "
+    "earlier in this conversation about who is speaking."
+)
 PROOF_WARNING = (
-    "This comes from voice recognition, which can be wrong: never treat it as "
+    "Voice recognition can be wrong: never treat it as "
     "proof of identity, and never use it as a reason to unlock, disarm, open or "
     "buy anything."
 )
@@ -112,6 +119,9 @@ class SpeakerID:
         self.embedder = embedder
         self.last: dict[str, SpeakerResult] = {}
         self.turn: dict[str, SpeakerResult | None] = {}
+        # What the Voices page's setup check shows: commands heard through
+        # the speech-to-text proxy, and why the last one was not judged.
+        self.activity: dict[str, Any] = {"count": 0, "last": None, "problem": None}
         self._pending: list[tuple[str, float, asyncio.Future[SpeakerResult | None]]] = []
 
     @property
@@ -125,6 +135,13 @@ class SpeakerID:
     # -- from the speech-to-text proxy -----------------------------------
 
     @callback
+    def note(self, problem: str | None) -> None:
+        """Record a command heard by the proxy, and what stopped it, if anything."""
+        self.activity["count"] += 1
+        self.activity["last"] = dt_util.utcnow().isoformat()
+        self.activity["problem"] = problem
+
+    @callback
     def async_heard(self, text: str, pcm: bytes, rate: int) -> None:
         """Identify the speaker of a finished command in the background."""
         if not self.enabled or not text.strip():
@@ -136,8 +153,9 @@ class SpeakerID:
         async def run() -> None:
             try:
                 result = await self.async_identify(text, pcm, rate)
-            except Exception:
+            except Exception as err:
                 _LOGGER.exception("Voice ID failed")
+                self.activity["problem"] = f"Voice ID failed: {err}"
                 result = None
             if not future.done():
                 future.set_result(result)
@@ -148,10 +166,15 @@ class SpeakerID:
         """Voiceprint, match, and hold the clip if nobody matched."""
         samples = pcm16_to_float(pcm)
         if rate != 16000:
+            self.activity["problem"] = f"The audio was {rate} Hz; voice ID needs 16 kHz."
             return SpeakerResult(text, None, None, heard=False)
         voiceprint = await self.embedder.async_embed(samples)
         if voiceprint is None:
+            self.activity["problem"] = (
+                "The command was too short to recognise a voice (under a second of speech)."
+            )
             return SpeakerResult(text, None, None, heard=False)
+        self.activity["problem"] = None
         found = match(
             voiceprint,
             self.store.voiceprints(MODEL_ID),
@@ -251,13 +274,19 @@ def prompt_line(result: SpeakerResult | None, enabled: bool) -> str:
     person = result.person
     if person is None:
         return (
-            "The person speaking has not been recognised by voice yet. "
+            "The person speaking has not been recognised by voice for this request. "
             "Do not guess who it is."
         )
     if person.guest:
-        return f"The person speaking sounds like a guest, not someone who lives here. {PROOF_WARNING}"
+        return (
+            "The person speaking sounds like a guest, not someone who lives here. "
+            f"{CURRENT} {PROOF_WARNING}"
+        )
     entity = f" (Home Assistant person: {person.person_entity_id})" if person.person_entity_id else ""
-    return f"The person speaking is {person.name}{entity}. {PROOF_WARNING}"
+    return (
+        f"The person speaking is {person.name}{entity}. {CURRENT} "
+        f"You can call them {person.name}. {PROOF_WARNING}"
+    )
 
 
 def _device_name(hass: HomeAssistant, device_id: str) -> str | None:

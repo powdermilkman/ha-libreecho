@@ -95,6 +95,13 @@ class VoiceIdSpeechToText(stt.SpeechToTextEntity):
         target = self._target_or_none()
         return target.supported_channels if target else []
 
+    def async_get_audio_processing(self, metadata):  # Home Assistant 2026.11+
+        """Ask for the same audio processing (VAD etc.) the wrapped engine wants."""
+        target = self._target_or_none()
+        if target is not None and hasattr(target, "async_get_audio_processing"):
+            return target.async_get_audio_processing(metadata)
+        return super().async_get_audio_processing(metadata)
+
     async def async_process_audio_stream(
         self, metadata: stt.SpeechMetadata, stream: AsyncIterable[bytes]
     ) -> stt.SpeechResult:
@@ -116,10 +123,17 @@ class VoiceIdSpeechToText(stt.SpeechToTextEntity):
                 yield chunk
 
         result = await target.internal_async_process_audio_stream(metadata, tee())
-        if (
-            kept
-            and result.result == stt.SpeechResultState.SUCCESS
-            and result.text
-        ):
-            speaker.async_heard(result.text, bytes(kept), int(metadata.sample_rate))
+        if speaker.enabled:
+            heard = result.result == stt.SpeechResultState.SUCCESS and result.text
+            if not pcm:
+                speaker.note(
+                    "The audio was not 16-bit mono PCM "
+                    f"({metadata.format}, {metadata.codec}, {metadata.bit_rate} bit, "
+                    f"{metadata.channel} channel), so the voice could not be checked."
+                )
+            elif not heard:
+                speaker.note("Speech-to-text heard no words, so there was nothing to check.")
+            else:
+                speaker.note(None)
+                speaker.async_heard(result.text, bytes(kept), int(metadata.sample_rate))
         return result
