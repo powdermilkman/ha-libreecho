@@ -45,6 +45,15 @@ async def test_no_tools_until_the_add_on_is_found(hass, household, monkeypatch):
     ]
 
 
+async def test_the_assistant_is_told_it_has_a_browser(hass, household, monkeypatch):
+    await ask(hass, "hello", household, 1000)
+    turn = hass.data[DOMAIN]["people"].current(household.echo.device_id)
+    assert await plugin(hass).async_context(turn) == []
+    configured(monkeypatch)
+    [line] = await plugin(hass).async_context(turn)
+    assert "web browser" in line.text and "never say" in line.text
+
+
 async def test_strangers_can_read_but_not_research(hass, household, monkeypatch):
     configured(monkeypatch)
     await ask(hass, "what's on the news", household, 2000)  # a voice nobody named
