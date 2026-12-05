@@ -82,12 +82,14 @@
           "stt_entity_id": "Speech-to-text engine",
           "agent_id": "Conversation agent",
           "research_model": "Research model (conversation agent)",
+          "admin_agent_id": "Agent for administrators (may use the Home Assistant tool set)",
           "background_model": "Background model (AI Task or conversation entity)",
           "household_calendars": "Household calendars (events become notifications)",
           "browser_url": "Browser add-on address (only without Home Assistant OS)",
           "browser_token": "Browser add-on token"
         },
         "data_description": {
+          "admin_agent_id": "Used only when voice ID is sure the speaker is a person linked to an administrator account; the request then runs as that account, so the admin-only \"Home Assistant\" tool set works by voice. Everyone else gets the conversation agent above, which should have Device control only.",
           "browser_url": "On Home Assistant OS the LibreEcho Browser add-on is found by itself; leave this empty."
         }
       }
