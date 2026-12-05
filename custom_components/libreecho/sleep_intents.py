@@ -7,7 +7,6 @@ as tools (llm.py); Home Assistant's own sentence matching does not know them.
 from __future__ import annotations
 
 import voluptuous as vol
-
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import intent
 

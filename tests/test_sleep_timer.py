@@ -5,10 +5,10 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-
 from homeassistant.components.media_player import MediaPlayerEntityFeature
 from homeassistant.core import ServiceCall, callback
-from homeassistant.helpers import entity_registry as er, intent
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import intent
 
 from custom_components.libreecho import sleep_timer
 from custom_components.libreecho.adapters import SLEEP_TIMER, async_get_adapter
