@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 
 from custom_components.libreecho.const import ROOM_EQ_SWEEP
 from custom_components.libreecho.room_eq import filters_to_list, list_to_filters
+from custom_components.libreecho import room_eq
 
 from .conftest import FILTERS
 
@@ -183,10 +184,17 @@ async def test_panel_and_static_files(hass, echoes, setup_integration, hass_clie
     panel = panels["libreecho"]
     assert panel.require_admin
     assert panel.sidebar_title == "LibreEcho"
-    assert panel.config["_panel_custom"]["module_url"] == "/libreecho_static/panel.js"
+    # Served from an address that changes with the files, so browsers never
+    # run an old cached panel after an update.
+    base = f"/libreecho_static_v/{room_eq.frontend_version()}"
+    assert panel.config["_panel_custom"]["module_url"] == f"{base}/panel.js"
     pages = panel.config["pages"]
     assert [p["id"] for p in pages] == ["room-eq", "voices", "history", "memory-memories", "plugins"]
+    assert all(p["page"].startswith(f"{base}/") for p in pages)
     client = await hass_client()
+    for name in ("panel.js", "voices.html", "memories.html"):
+        res = await client.get(f"{base}/{name}")
+        assert res.status == 200, name
     for name in ("panel.js", "room-eq.html", "ha-room-eq.js", "room-eq.js", "room-eq-dsp.js", "room-eq.css", "auth.css", "mark.svg", "voices.html", "voices.js", "history.html", "history.js", "plugins.html", "plugins.js"):
         res = await client.get(f"/libreecho_static/{name}")
         assert res.status == 200, name
