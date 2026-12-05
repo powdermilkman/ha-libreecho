@@ -59,6 +59,8 @@ class LibreEchoConfigFlow(ConfigFlow, domain=DOMAIN):
         """
         from .builtin.browser import discovery_url
 
+        await self.async_set_unique_id(DOMAIN)
+        self._abort_if_unique_id_configured()
         url, token = discovery_url(discovery_info.config)
         if not url:
             return self.async_abort(reason="browser_incomplete")
