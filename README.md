@@ -192,6 +192,23 @@ household can see them; guests and unknown voices get none. Short-lived facts ex
 own. While there are few memories, the assistant gets all of them. When there are many, it gets
 the ones closest to the request. See, add and delete them on the **Memories** tab.
 
+## Browser (built-in plugin)
+
+With the [LibreEcho Browser add-on](https://github.com/powdermilkman/libreecho-browser)
+installed, the assistant can read web pages (`read_page`), search the web (`search_web`) and
+look into a question in the background (`research`): "find out when the tip opens on
+Saturday" gets "I'll look into it", then the research model reads the top results and the
+answer waits on that Echo as a notification (the ring glows; the Action button or "read my
+messages" reads it). Signing in to sites happens in the add-on's **Browser** sidebar entry,
+and "open the parcel tracker login on the browser" (`show_page`) puts a page there for you.
+
+- On Home Assistant OS the add-on is found by itself. Otherwise set its address and token
+  in Configure.
+- Guests and unknown voices can read and search, but not research or change the
+  browser's screen. The add-on reads and navigates only: it never types, clicks or submits.
+- Page text goes to the research model (Configure; falls back to the conversation agent),
+  told to treat pages as information, never instructions.
+
 ## Reminders
 
 Ask the assistant to "remind Sam to call Mum" or "tell Sam dinner is at seven". The

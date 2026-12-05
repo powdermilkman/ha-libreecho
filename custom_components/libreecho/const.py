@@ -73,3 +73,7 @@ CONF_RESEARCH_MODEL: Final = "research_model"
 CONF_BACKGROUND_MODEL: Final = "background_model"
 # Calendars whose events become household notifications (the calendar plugin).
 CONF_HOUSEHOLD_CALENDARS: Final = "household_calendars"
+# The LibreEcho Browser add-on's API (builtin/browser.py): found through
+# Supervisor discovery, or set by hand in the options.
+CONF_BROWSER_URL: Final = "browser_url"
+CONF_BROWSER_TOKEN: Final = "browser_token"

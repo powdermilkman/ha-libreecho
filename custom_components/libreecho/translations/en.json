@@ -4,10 +4,15 @@
       "user": {
         "title": "LibreEcho",
         "description": "Adds room sync, setup prompts and the Room EQ page for every LibreEcho Echo you have added with the ESPHome integration. Nothing else needs setting up."
+      },
+      "hassio_confirm": {
+        "title": "LibreEcho Browser found",
+        "description": "Set up LibreEcho with the LibreEcho Browser add-on, so the assistant can read web pages, search and research questions?"
       }
     },
     "abort": {
-      "single_instance_allowed": "LibreEcho is already set up. It covers every Echo."
+      "single_instance_allowed": "LibreEcho is already set up. It covers every Echo.",
+      "browser_incomplete": "The browser add-on sent an incomplete address. Restart the add-on."
     }
   },
   "issues": {
@@ -78,7 +83,12 @@
           "agent_id": "Conversation agent",
           "research_model": "Research model (conversation agent)",
           "background_model": "Background model (AI Task or conversation entity)",
-          "household_calendars": "Household calendars (events become notifications)"
+          "household_calendars": "Household calendars (events become notifications)",
+          "browser_url": "Browser add-on address (only without Home Assistant OS)",
+          "browser_token": "Browser add-on token"
+        },
+        "data_description": {
+          "browser_url": "On Home Assistant OS the LibreEcho Browser add-on is found by itself; leave this empty."
         }
       }
     },
