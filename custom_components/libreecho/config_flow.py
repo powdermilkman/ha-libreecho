@@ -25,6 +25,7 @@ from homeassistant.helpers import entity_registry as er, selector
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 
 from .const import (
+    CONF_ADMIN_AGENT,
     CONF_AGENT,
     CONF_BACKGROUND_MODEL,
     CONF_BROWSER_TOKEN,
@@ -102,7 +103,7 @@ class LibreEchoOptionsFlow(OptionsFlow):
         if user_input is not None:
             if any(
                 user_input.get(k) in ours
-                for k in (CONF_STT_ENTITY, CONF_AGENT, CONF_RESEARCH_MODEL, CONF_BACKGROUND_MODEL)
+                for k in (CONF_STT_ENTITY, CONF_AGENT, CONF_ADMIN_AGENT, CONF_RESEARCH_MODEL, CONF_BACKGROUND_MODEL)
             ):
                 errors["base"] = "not_ours"
             else:
@@ -121,6 +122,10 @@ class LibreEchoOptionsFlow(OptionsFlow):
                 vol.Optional(
                     CONF_AGENT,
                     description={"suggested_value": options.get(CONF_AGENT)},
+                ): selector.ConversationAgentSelector(),
+                vol.Optional(
+                    CONF_ADMIN_AGENT,
+                    description={"suggested_value": options.get(CONF_ADMIN_AGENT)},
                 ): selector.ConversationAgentSelector(),
                 vol.Optional(
                     CONF_RESEARCH_MODEL,
