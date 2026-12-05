@@ -119,6 +119,7 @@ async def async_setup_room_eq(hass: HomeAssistant) -> None:
             "pages": [
                 {"id": "room-eq", "title": "Room EQ", "page": f"{STATIC_URL}/room-eq.html"},
                 {"id": "voices", "title": "Voices", "page": f"{STATIC_URL}/voices.html"},
+                {"id": "history", "title": "History", "page": f"{STATIC_URL}/history.html"},
             ],
         },
         require_admin=True,

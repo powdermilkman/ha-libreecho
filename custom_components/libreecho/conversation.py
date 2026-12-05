@@ -3,7 +3,8 @@
 Choose it as the conversation agent of the Echos' Assist pipeline. It hands
 every request to the agent picked in the integration's options, adding one
 line to that agent's extra system prompt about who is speaking ("The person
-speaking is Austin ..."), then returns that agent's reply unchanged. Agents
+speaking is Austin ..."), from the People layer (people.py), then returns that
+agent's reply unchanged. Agents
 that ignore the extra prompt still work; the Echo's Speaker sensor and the
 ``libreecho_speaker`` event carry the same answer. Reminders left for the
 recognised person are added to the end of the reply (reminders.py).
@@ -22,7 +23,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import CONF_AGENT, DOMAIN
 from .reminders import async_deliver
-from .speaker.manager import SpeakerID, prompt_line
+from .people import People, Turn
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -67,19 +68,14 @@ class SpeakerAwareAgent(conversation.ConversationEntity):
         self, user_input: conversation.ConversationInput
     ) -> conversation.ConversationResult:
         """Find who spoke, then ask the chosen agent."""
-        speaker: SpeakerID = self.hass.data[DOMAIN]["speaker"]
-        result = None
+        people: People = self.hass.data[DOMAIN]["people"]
         try:
-            if speaker.enabled:
-                result = await speaker.async_result_for(
-                    user_input.text, user_input.device_id
-                )
-            speaker.async_publish(user_input.device_id, result)
+            turn = await people.async_turn(user_input)
         except Exception:
             # Voice ID is an extra: the request is answered whatever it does.
-            _LOGGER.exception("Voice ID failed; answering without it")
-            result = None
-        line = prompt_line(result, speaker.enabled)
+            _LOGGER.exception("Working out who is speaking failed; answering without it")
+            turn = Turn(user_input.device_id, user_input.text)
+        line = people.prompt_line(turn)
         _LOGGER.debug("Telling %s: %s", self._target, line)
         reply = await conversation.async_converse(
             self.hass,
@@ -92,11 +88,16 @@ class SpeakerAwareAgent(conversation.ConversationEntity):
             satellite_id=user_input.satellite_id,
             extra_system_prompt=combine_prompts(line, user_input.extra_system_prompt),
         )
-        if result is not None and result.recognised:
+        # Waiting reminders only go to someone voice ID is sure of.
+        if turn.personal:
             try:
                 await async_deliver(
-                    self.hass, self.entity_id, result.person, user_input.device_id, reply
+                    self.hass, self.entity_id, turn.person, user_input.device_id, reply
                 )
             except Exception:
                 _LOGGER.exception("A reminder could not be added to the reply")
+        try:
+            people.async_finish(turn, reply)
+        except Exception:
+            _LOGGER.exception("The turn could not be recorded")
         return reply

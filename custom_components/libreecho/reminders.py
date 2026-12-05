@@ -188,6 +188,10 @@ def _from_name(hass: HomeAssistant, speaker: Any, device_id: str | None) -> str 
     """Who is leaving the reminder, if voice ID just recognised them on this Echo."""
     if device_id is None:
         return None
+    people = hass.data.get(DOMAIN, {}).get("people")
+    if people is not None:
+        turn = people.current(device_id)
+        return turn.person.name if turn is not None and turn.household else None
     result = speaker.turn.get(device_id)
     if result is None or result.person is None or result.person.guest:
         return None

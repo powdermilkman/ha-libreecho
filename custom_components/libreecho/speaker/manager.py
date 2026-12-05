@@ -72,6 +72,9 @@ class SpeakerResult:
     person: Person | None
     score: float | None
     clip_id: str | None = None
+    # The closest person when nobody matched clearly (people.py may still
+    # say "probably" them).
+    guess: Person | None = None
     heard: bool = True  # False: too short or voice ID could not run
     at: float = field(default_factory=time.monotonic)
     when: str = field(default_factory=lambda: dt_util.utcnow().isoformat())
@@ -119,6 +122,8 @@ class SpeakerID:
         self.embedder = embedder
         self.last: dict[str, SpeakerResult] = {}
         self.turn: dict[str, SpeakerResult | None] = {}
+        # The People layer's answer for the Echo's last command (people.py).
+        self.confidence: dict[str, str] = {}
         # What the Voices page's setup check shows: commands heard through
         # the speech-to-text proxy, and why the last one was not judged.
         self.activity: dict[str, Any] = {"count": 0, "last": None, "problem": None}
@@ -196,7 +201,8 @@ class SpeakerID:
                 score=found.score,
             )
             clip_id = clip.id
-        return SpeakerResult(text, None, found.score, clip_id=clip_id)
+        guess = self.store.data.people.get(found.guess_id or "")
+        return SpeakerResult(text, None, found.score, clip_id=clip_id, guess=guess)
 
     # -- for the conversation agent --------------------------------------
 
@@ -228,7 +234,11 @@ class SpeakerID:
 
     @callback
     def async_publish(
-        self, device_id: str | None, result: SpeakerResult | None, late: bool = False
+        self,
+        device_id: str | None,
+        result: SpeakerResult | None,
+        late: bool = False,
+        confidence: str | None = None,
     ) -> None:
         """Tell the Echo's sensor and automations who spoke."""
         if device_id is None:
@@ -244,6 +254,11 @@ class SpeakerID:
             clip.device_name = _device_name(self.hass, device_id)
             self.store.save()
         self.last[device_id] = result
+        if confidence is None:
+            confidence = "guest" if result.person and result.person.guest else (
+                "known" if result.recognised else "unknown"
+            )
+        self.confidence[device_id] = confidence
         async_dispatcher_send(self.hass, SIGNAL_SPEAKER.format(device_id))
         person = result.person
         self.hass.bus.async_fire(
@@ -255,6 +270,7 @@ class SpeakerID:
                 "person_entity_id": person.person_entity_id if person else None,
                 "guest": person.guest if person else False,
                 "score": result.score,
+                "confidence": confidence,
             },
         )
 

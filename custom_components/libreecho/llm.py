@@ -16,6 +16,7 @@ from .const import DOMAIN
 INTENTS = {
     "LibreEchoCall": "Call a room",
     "LibreEchoRemindPerson": "Remind a person",
+    "LibreEchoIAm": "Say who is speaking",
 }
 
 

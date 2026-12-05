@@ -22,6 +22,8 @@ from homeassistant.helpers.event import async_track_time_interval
 from .const import DOMAIN
 from .intercom import async_setup_intercom, async_unload_intercom
 from .music_follow import MusicFollow
+from .people import People
+from .people_intents import INTENT_I_AM, IAmIntent
 from .reminders import INTENT_REMIND, ReminderStore, RemindPersonIntent
 from .room_eq import async_setup_room_eq, async_unload_room_eq
 from .room_sync import RoomSync
@@ -51,13 +53,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
     speaker = SpeakerID(hass, store, Embedder(hass, base / "models"))
     hass.data.setdefault(DOMAIN, {})["speaker"] = speaker
     await store.async_clean()
+    people = People(hass, speaker)
+    await people.async_load()
+    hass.data[DOMAIN]["people"] = people
+    people.async_check_links()
     reminders = ReminderStore(hass)
     await reminders.async_load()
     hass.data[DOMAIN]["reminders"] = reminders
     intent.async_register(hass, RemindPersonIntent())
+    intent.async_register(hass, IAmIntent())
 
     async def clean(_now) -> None:
         await store.async_clean()
+        people.prune()
 
     entry.async_on_unload(async_track_time_interval(hass, clean, CLEAN_INTERVAL))
     entry.async_on_unload(entry.add_update_listener(_options_changed))
@@ -89,7 +97,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -
     async_unload_room_eq(hass)
     speaker: SpeakerID = hass.data[DOMAIN].pop("speaker")
     await speaker.store.async_flush()
+    await hass.data[DOMAIN].pop("people").async_flush()
     intent.async_remove(hass, INTENT_REMIND)
+    intent.async_remove(hass, INTENT_I_AM)
     reminders: ReminderStore = hass.data[DOMAIN].pop("reminders")
     await reminders.async_flush()
     async_unload_intercom(hass)

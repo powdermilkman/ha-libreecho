@@ -48,6 +48,10 @@ class Person:
     name: str
     person_entity_id: str | None = None
     guest: bool = False
+    # Preferences (People layer): what to call them, and "short", "normal"
+    # or "chatty" replies.
+    call_name: str | None = None
+    reply_style: str = "normal"
 
 
 @dataclass

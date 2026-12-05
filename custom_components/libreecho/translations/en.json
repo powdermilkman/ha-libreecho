@@ -58,6 +58,10 @@
     "old_firmware": {
       "title": "{name} needs a firmware update for room sync",
       "description": "This Echo's firmware does not offer its room to Home Assistant yet, so its room and area cannot be kept in step. Update the Echo, then restart Home Assistant or reload the Echo in the ESPHome integration."
+    },
+    "link_person": {
+      "title": "Link {name} to a Home Assistant person",
+      "description": "{name} is a voice in LibreEcho's Voices page but isn't linked to a person in Home Assistant. Features like reminders, calendars and per-person accounts need that link. Open LibreEcho in the sidebar, choose Voices, and pick the person for {name}, or mark {name} as a guest."
     }
   },
   "options": {
