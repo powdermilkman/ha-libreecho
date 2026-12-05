@@ -40,8 +40,9 @@ async def test_no_tools_until_the_add_on_is_found(hass, household, monkeypatch):
     assert await browser_tools(hass, household.echo.device_id) == []
     configured(monkeypatch)
     assert await browser_tools(hass, household.echo.device_id) == [
-        "libreecho__browser_read_page", "libreecho__browser_research",
-        "libreecho__browser_search_web", "libreecho__browser_show_page",
+        "libreecho__browser_browse", "libreecho__browser_read_page",
+        "libreecho__browser_research", "libreecho__browser_search_web",
+        "libreecho__browser_show_page",
     ]
 
 
@@ -158,7 +159,7 @@ async def test_hassio_discovery_sets_up_libreecho(hass, echoes):
     assert result["data"] == {CONF_BROWSER_URL: "http://abc-libreecho-browser:8100", CONF_BROWSER_TOKEN: "t"}
 
 
-async def call_browser(hass, vid, name, args):
+async def call_browser(hass, vid, name, args, context=None):
     from homeassistant.core import Context
     from homeassistant.helpers import llm
 
@@ -167,6 +168,60 @@ async def call_browser(hass, vid, name, args):
     return await tool.async_call(
         hass,
         llm.ToolInput(tool_name=tool.name, tool_args=args),
-        llm.LLMContext(platform="test", context=Context(), language="en",
+        llm.LLMContext(platform="test", context=context or Context(), language="en",
                        assistant="conversation", device_id=vid.echo.device_id),
     )
+
+
+PAGE = {
+    "session": "s1", "url": "https://shop/", "title": "Shop", "text": "Socks",
+    "elements": [
+        {"ref": 1, "kind": "textbox", "label": "Search", "value": "", "type": "search"},
+        {"ref": 2, "kind": "button", "label": "Place order"},
+    ],
+}
+
+
+async def test_browse_steps_and_asks_before_sending(hass, household, monkeypatch, aioclient_mock):
+    from homeassistant.core import Context
+
+    configured(monkeypatch)
+    aioclient_mock.post(f"{API}/api/browse", json=PAGE)
+    await ask(hass, "order socks", household, 1000)
+    turn1 = Context()
+    page = await call_browser(hass, household, "browse", {"action": "open", "url": "shop"}, turn1)
+    assert page["controls"] == "[1] textbox Search (search)\n[2] button Place order"
+    assert page["text"] == "Socks"
+
+    aioclient_mock.post(f"{API}/api/browse/step", json={"needs_confirmation": True, "why": "it sends the form"})
+    step = {"action": "click", "ref": 2}
+    asked = await call_browser(hass, household, "browse", step, turn1)
+    assert asked["needs_confirmation"] is True
+    _, _, body, _ = aioclient_mock.mock_calls[-1]
+    assert body == {"session": "s1", "action": "click", "ref": 2, "confirmed": False}
+
+    # The model can't say yes for them in the same request...
+    same = await call_browser(hass, household, "browse", {**step, "confirmed": True}, turn1)
+    assert "Ask them first" in same["error"]
+    # ...nor confirm a different step.
+    other = await call_browser(hass, household, "browse", {"action": "click", "ref": 1, "confirmed": True}, Context())
+    assert "Nothing like that" in other["error"]
+    calls = len(aioclient_mock.mock_calls)
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{API}/api/browse/step", json={**PAGE, "text": "Thanks for your order"})
+    done = await call_browser(hass, household, "browse", {**step, "confirmed": True}, Context())
+    assert done["text"] == "Thanks for your order"
+    _, _, body, _ = aioclient_mock.mock_calls[-1]
+    assert body == {"session": "s1", "action": "click", "ref": 2, "confirmed": True}
+    assert calls == 2  # the refused confirmations never reached the add-on
+
+    aioclient_mock.post(f"{API}/api/browse/close", json={"closed": True})
+    assert await call_browser(hass, household, "browse", {"action": "close"}) == {"closed": True}
+
+
+async def test_browse_needs_a_page_first(hass, household, monkeypatch):
+    configured(monkeypatch)
+    await ask(hass, "click it", household, 1000)
+    result = await call_browser(hass, household, "browse", {"action": "click", "ref": 1})
+    assert "open" in result["error"]
