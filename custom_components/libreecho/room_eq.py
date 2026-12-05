@@ -1,4 +1,4 @@
-"""Room EQ: the sidebar page and the websocket commands it uses.
+"""Room EQ: the LibreEcho sidebar entry and the websocket commands Room EQ uses.
 
 The page (frontend/room-eq.html) is the Echo's own room tuning page from
 LibreEcho-UI, served from Home Assistant so that a phone gets a secure
@@ -94,7 +94,7 @@ def list_to_filters(text: str) -> list[dict[str, float]]:
 
 
 async def async_setup_room_eq(hass: HomeAssistant) -> None:
-    """Serve the page, add it to the sidebar, register the commands."""
+    """Serve the pages, add the LibreEcho sidebar entry, register the commands."""
     domain_data = hass.data.setdefault(DOMAIN, {})
     if not domain_data.get("room_eq_static"):
         # Static paths cannot be removed, so they are registered once.
@@ -111,10 +111,16 @@ async def async_setup_room_eq(hass: HomeAssistant) -> None:
         hass,
         frontend_url_path=PANEL_URL_PATH,
         webcomponent_name=PANEL_COMPONENT,
-        sidebar_title="Room EQ",
-        sidebar_icon="mdi:tune-vertical",
+        sidebar_title="LibreEcho",
+        sidebar_icon="mdi:speaker-wireless",
         module_url=f"{STATIC_URL}/panel.js",
-        config={"page": f"{STATIC_URL}/room-eq.html"},
+        config={
+            "title": "LibreEcho",
+            "pages": [
+                {"id": "room-eq", "title": "Room EQ", "page": f"{STATIC_URL}/room-eq.html"},
+                {"id": "voices", "title": "Voices", "page": f"{STATIC_URL}/voices.html"},
+            ],
+        },
         require_admin=True,
     )
 

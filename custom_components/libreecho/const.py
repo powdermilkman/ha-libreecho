@@ -44,10 +44,10 @@ ROOM_EQ_SWEEP: Final = {
     "repeats_max": 16,
 }
 
-PANEL_URL_PATH: Final = "libreecho-room-eq"
-PANEL_COMPONENT: Final = "libreecho-room-eq-panel"
+# One sidebar entry, "LibreEcho", with a tab per page.
+PANEL_URL_PATH: Final = "libreecho"
+PANEL_COMPONENT: Final = "libreecho-panel"
 STATIC_URL: Final = "/libreecho_static"
-VOICES_PANEL_URL_PATH: Final = "libreecho-voices"
 
 # Options: the engines voice ID wraps.
 CONF_STT_ENTITY: Final = "stt_entity_id"

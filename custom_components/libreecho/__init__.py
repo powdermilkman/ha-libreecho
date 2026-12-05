@@ -28,7 +28,7 @@ from .room_sync import RoomSync
 from .speaker.embedder import Embedder
 from .speaker.manager import SpeakerID
 from .speaker.store import SpeakerStore
-from .voices import async_setup_voices, async_unload_voices
+from .voices import async_setup_voices
 
 PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR, Platform.STT, Platform.SWITCH]
 CLEAN_INTERVAL = timedelta(hours=1)
@@ -87,7 +87,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -
     entry.runtime_data.async_stop()
     hass.data[DOMAIN].pop("music_follow").async_stop()
     async_unload_room_eq(hass)
-    async_unload_voices(hass)
     speaker: SpeakerID = hass.data[DOMAIN].pop("speaker")
     await speaker.store.async_flush()
     intent.async_remove(hass, INTENT_REMIND)
