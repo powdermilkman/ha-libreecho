@@ -20,19 +20,25 @@ from homeassistant.helpers import intent
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_interval
 
+from .builtin import builtin_plugins
 from .const import DOMAIN
 from .intercom import async_setup_intercom, async_unload_intercom
 from .music_follow import MusicFollow
 from .people import People
+from .people_intents import INTENT_I_AM, IAmIntent
 from .plugins.host import SIGNAL_PLUGINS, PluginHost
 from .plugins.ws import async_setup_ws as async_setup_plugins_ws
-from .services import async_setup_services, async_unload_services
-from .people_intents import INTENT_I_AM, IAmIntent
-from .sleep_intents import INTENT_SLEEP, INTENT_SLEEP_CANCEL, SleepTimerCancelIntent, SleepTimerIntent
-from .sleep_timer import SleepTimers
 from .reminders import INTENT_REMIND, ReminderStore, RemindPersonIntent
 from .room_eq import async_register_sidebar, async_setup_room_eq, async_unload_room_eq
 from .room_sync import RoomSync
+from .services import async_setup_services, async_unload_services
+from .sleep_intents import (
+    INTENT_SLEEP,
+    INTENT_SLEEP_CANCEL,
+    SleepTimerCancelIntent,
+    SleepTimerIntent,
+)
+from .sleep_timer import SleepTimers
 from .speaker.embedder import Embedder
 from .speaker.manager import SpeakerID
 from .speaker.store import SpeakerStore
@@ -96,6 +102,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
     if not hass.data[DOMAIN].get("plugins_ws"):
         async_setup_plugins_ws(hass)
         hass.data[DOMAIN]["plugins_ws"] = True
+    for plugin in builtin_plugins():
+        await host.async_add(plugin)
     await host.async_discover()
 
     async def plugins_changed() -> None:

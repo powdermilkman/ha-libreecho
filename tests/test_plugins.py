@@ -130,7 +130,8 @@ async def test_plugin_tools_context_after_turn_and_tab(hass, household, hass_ws_
 
     client = await hass_ws_client(hass)
     listed = (await ws(client, {"type": "libreecho/plugins/list"}))["result"]
-    [entry] = listed["plugins"]
+    [entry] = [p for p in listed["plugins"] if p["key"] == "fake"]
+    assert any(p["key"] == "audiobooks" and p["builtin"] for p in listed["plugins"])
     assert entry["running"] and entry["tools"] == ["who"]
     assert listed["people"] == [{"id": household.person.id, "name": "Austin"}]
     res = await ws(client, {
@@ -184,7 +185,7 @@ async def test_plugins_are_found_as_integration_platforms(hass, household):
     platform.async_get_plugin = async_get_plugin
     await host(hass).async_add_platform("my_plugin", platform)
     await host(hass).async_add_platform("my_plugin", platform)  # once only
-    assert host(hass).running == {"fake"}
+    assert host(hass).running == {"audiobooks", "fake"}  # audiobooks is built in
 
 
 # -- device adapters and the actions ---------------------------------------

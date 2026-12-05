@@ -150,6 +150,19 @@ local Ollama model for background work). Empty roles fall back to the voice agen
 `blueprints/script/libreecho/person_tool.yaml` adds a `person` field the assistant fills in
 from voice ID.
 
+## Audiobooks (built-in plugin)
+
+"Play my audiobook" resumes the book the speaker listened to last, from their own place in
+it; "play <title>" finds a book; "what was I listening to" lists their recent books. It
+plays on the Music Assistant player that is the asking device (same device, the device's
+MAC in Music Assistant's player id, or the same name ignoring spaces and case).
+
+Music Assistant keeps the progress: give each person their own Music Assistant user, and in
+Music Assistant's user settings limit that user's music sources to their own Audiobookshelf
+account, so progress is read from and saved to it. Then set each person's **Music Assistant
+user** on the Plugins tab (or leave it empty if the username is their first name). Unknown
+voices and guests use the default account.
+
 ## Reminders
 
 Ask the assistant to "remind Sam to call Mum" or "tell Sam dinner is at seven". The
