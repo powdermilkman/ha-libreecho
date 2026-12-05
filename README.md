@@ -183,6 +183,15 @@ ID is sure it's them, or for a general reminder to anyone of the household it kn
   become notifications on every voice device, or in the area an event's location names. Timed
   events arrive at their start; all-day events are left out.
 
+## Memory (built-in plugin)
+
+"Remember that Enrie is allergic to cats" saves a memory at once, and "forget that" removes it.
+When the background model (Configure) is an AI Task entity, it also picks lasting facts out of
+household requests and saves them straight away. Memories can be about a person, but the whole
+household can see them; guests and unknown voices get none. Short-lived facts expire on their
+own. While there are few memories, the assistant gets all of them. When there are many, it gets
+the ones closest to the request. See, add and delete them on the **Memories** tab.
+
 ## Reminders
 
 Ask the assistant to "remind Sam to call Mum" or "tell Sam dinner is at seven". The

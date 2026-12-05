@@ -126,7 +126,8 @@ async def test_plugin_tools_context_after_turn_and_tab(hass, household, hass_ws_
     assert result == {"person": "Austin", "args": {"loud": True}}
 
     panel = hass.data["frontend_panels"]["libreecho"]
-    assert [p["id"] for p in panel.config["pages"]][-2:] == ["fake-page", "plugins"]
+    # Plugin tabs, by plugin key, then Plugins last.
+    assert [p["id"] for p in panel.config["pages"]][-3:] == ["fake-page", "memory-memories", "plugins"]
 
     client = await hass_ws_client(hass)
     listed = (await ws(client, {"type": "libreecho/plugins/list"}))["result"]
@@ -185,7 +186,7 @@ async def test_plugins_are_found_as_integration_platforms(hass, household):
     platform.async_get_plugin = async_get_plugin
     await host(hass).async_add_platform("my_plugin", platform)
     await host(hass).async_add_platform("my_plugin", platform)  # once only
-    assert host(hass).running == {"audiobooks", "calendar", "fake"}  # two are built in
+    assert host(hass).running == {"audiobooks", "calendar", "fake", "memory"}  # three are built in
 
 
 # -- device adapters and the actions ---------------------------------------

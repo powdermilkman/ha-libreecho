@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Memories · LibreEcho</title>
+  <link rel="stylesheet" href="auth.css">
+  <link rel="stylesheet" href="room-eq.css">
+  <style>
+    .m-add{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+    .m-add input,.m-add select{flex:1 1 160px;min-width:0;padding:10px 12px;border:1px solid var(--auth-line);border-radius:12px;background:var(--auth-panel);color:var(--auth-text);font:inherit}
+    .m-add input#m-text{flex:3 1 260px}
+    .m-row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--auth-line)}
+    .m-row:first-child{border-top:0}
+    .m-body{flex:1;display:grid;gap:2px}
+    .m-meta{color:var(--auth-muted);font-size:13px}
+    .m-btn{padding:10px 14px;border:1px solid var(--auth-line);border-radius:12px;background:var(--auth-panel-2);color:var(--auth-text);font:inherit;font-weight:700;cursor:pointer}
+    .m-btn.bad{color:var(--auth-danger)}
+    .m-empty{color:var(--auth-muted)}
+    .m-error{color:var(--auth-danger);min-height:1em}
+  </style>
+</head>
+<body>
+  <main class="room-shell">
+    <header class="room-head">
+      <span class="auth-brand"><img src="mark.svg" alt=""><span><em>Libre</em>Echo</span></span>
+      <p class="auth-kicker">MEMORIES</p>
+      <h1>What the assistant remembers</h1>
+      <p class="auth-lede">Things the household asked it to remember, and lasting facts it picked up. Everyone in the household can see them; guests and voices it doesn't know can't.</p>
+    </header>
+
+    <section id="m-signin" class="room-card room-warn" hidden>
+      <h2>Open this from Home Assistant</h2>
+      <p>Open <strong>LibreEcho</strong> in the Home Assistant sidebar and choose <strong>Memories</strong>.</p>
+    </section>
+
+    <p id="m-error" class="m-error" role="alert"></p>
+
+    <section id="m-off" class="room-card room-warn" hidden>
+      <h2>Memory is off</h2>
+      <p>Turn on the Memory plugin on the Plugins tab.</p>
+    </section>
+
+    <section id="m-card" class="room-card" hidden>
+      <form id="m-form" class="m-add">
+        <input id="m-text" maxlength="200" placeholder="Enrie is allergic to cats" aria-label="New memory">
+        <select id="m-person" aria-label="About"><option value="">The household</option></select>
+        <button class="m-btn" type="submit">Remember</button>
+      </form>
+      <div id="m-list"></div>
+    </section>
+  </main>
+  <script src="memories.js"></script>
+</body>
+</html>
