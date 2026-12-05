@@ -1,4 +1,4 @@
-"""Offer "call a room" and "remind a person" to LLM conversation agents.
+"""Offer LibreEcho's tools, and its plugins' tools, to LLM conversation agents.
 
 Home Assistant asks each integration's llm platform for its tools; registering
 an intent alone no longer puts it in front of an agent.
@@ -27,6 +27,7 @@ def async_get_tools(
     """The intents this integration has registered, as tools."""
     if api_id != LLM_API_ASSIST:
         return None
+    data = hass.data.get(DOMAIN, {})
     tools: list[Tool] = [
         IntentTool(
             f"{DOMAIN}__{handler.intent_type}",
@@ -37,4 +38,9 @@ def async_get_tools(
         for handler in intent.async_get(hass)
         if handler.intent_type in INTENTS
     ]
+    host = data.get("plugins")
+    people = data.get("people")
+    if host is not None:
+        turn = people.current(llm_context.device_id) if people is not None else None
+        tools.extend(host.tools(turn))
     return LLMTools(tools=tools) if tools else None

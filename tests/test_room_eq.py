@@ -185,9 +185,9 @@ async def test_panel_and_static_files(hass, echoes, setup_integration, hass_clie
     assert panel.sidebar_title == "LibreEcho"
     assert panel.config["_panel_custom"]["module_url"] == "/libreecho_static/panel.js"
     pages = panel.config["pages"]
-    assert [p["id"] for p in pages] == ["room-eq", "voices", "history"]
+    assert [p["id"] for p in pages] == ["room-eq", "voices", "history", "plugins"]
     client = await hass_client()
-    for name in ("panel.js", "room-eq.html", "ha-room-eq.js", "room-eq.js", "room-eq-dsp.js", "room-eq.css", "auth.css", "mark.svg", "voices.html", "voices.js", "history.html", "history.js"):
+    for name in ("panel.js", "room-eq.html", "ha-room-eq.js", "room-eq.js", "room-eq-dsp.js", "room-eq.css", "auth.css", "mark.svg", "voices.html", "voices.js", "history.html", "history.js", "plugins.html", "plugins.js"):
         res = await client.get(f"/libreecho_static/{name}")
         assert res.status == 200, name
     assert await hass.config_entries.async_unload(entry.entry_id)

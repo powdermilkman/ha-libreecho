@@ -25,6 +25,8 @@ from homeassistant.helpers import entity_registry as er, selector
 
 from .const import (
     CONF_AGENT,
+    CONF_BACKGROUND_MODEL,
+    CONF_RESEARCH_MODEL,
     CONF_LOCATION_ENTITY,
     CONF_STT_ENTITY,
     DOMAIN,
@@ -71,7 +73,10 @@ class LibreEchoOptionsFlow(OptionsFlow):
         }
         errors: dict[str, str] = {}
         if user_input is not None:
-            if user_input.get(CONF_STT_ENTITY) in ours or user_input.get(CONF_AGENT) in ours:
+            if any(
+                user_input.get(k) in ours
+                for k in (CONF_STT_ENTITY, CONF_AGENT, CONF_RESEARCH_MODEL, CONF_BACKGROUND_MODEL)
+            ):
                 errors["base"] = "not_ours"
             else:
                 return self.async_create_entry(
@@ -90,6 +95,18 @@ class LibreEchoOptionsFlow(OptionsFlow):
                     CONF_AGENT,
                     description={"suggested_value": options.get(CONF_AGENT)},
                 ): selector.ConversationAgentSelector(),
+                vol.Optional(
+                    CONF_RESEARCH_MODEL,
+                    description={"suggested_value": options.get(CONF_RESEARCH_MODEL)},
+                ): selector.ConversationAgentSelector(),
+                vol.Optional(
+                    CONF_BACKGROUND_MODEL,
+                    description={"suggested_value": options.get(CONF_BACKGROUND_MODEL)},
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(
+                        domain=["ai_task", "conversation"], exclude_entities=list(ours)
+                    )
+                ),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

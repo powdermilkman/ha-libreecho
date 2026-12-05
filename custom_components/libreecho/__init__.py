@@ -15,17 +15,21 @@ from pathlib import Path
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import intent
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_interval
 
 from .const import DOMAIN
 from .intercom import async_setup_intercom, async_unload_intercom
 from .music_follow import MusicFollow
 from .people import People
+from .plugins.host import SIGNAL_PLUGINS, PluginHost
+from .plugins.ws import async_setup_ws as async_setup_plugins_ws
+from .services import async_setup_services, async_unload_services
 from .people_intents import INTENT_I_AM, IAmIntent
 from .reminders import INTENT_REMIND, ReminderStore, RemindPersonIntent
-from .room_eq import async_setup_room_eq, async_unload_room_eq
+from .room_eq import async_register_sidebar, async_setup_room_eq, async_unload_room_eq
 from .room_sync import RoomSync
 from .speaker.embedder import Embedder
 from .speaker.manager import SpeakerID
@@ -57,6 +61,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
     await people.async_load()
     hass.data[DOMAIN]["people"] = people
     people.async_check_links()
+    host = PluginHost(hass)
+    await host.async_load()
+    hass.data[DOMAIN]["plugins"] = host
     reminders = ReminderStore(hass)
     await reminders.async_load()
     hass.data[DOMAIN]["reminders"] = reminders
@@ -80,6 +87,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
             hass, speaker.embedder.async_load(), "libreecho speaker model"
         )
     async_setup_intercom(hass)
+    async_setup_services(hass)
+    if not hass.data[DOMAIN].get("plugins_ws"):
+        async_setup_plugins_ws(hass)
+        hass.data[DOMAIN]["plugins_ws"] = True
+    await host.async_discover()
+
+    async def plugins_changed() -> None:
+        if hass.data.get(DOMAIN, {}).get("plugins") is host:
+            await async_register_sidebar(hass)
+
+    @callback
+    def on_plugins_changed() -> None:
+        hass.async_create_task(plugins_changed(), "libreecho sidebar")
+
+    entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_PLUGINS, on_plugins_changed))
+    await async_register_sidebar(hass)
     return True
 
 
@@ -103,4 +126,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -
     reminders: ReminderStore = hass.data[DOMAIN].pop("reminders")
     await reminders.async_flush()
     async_unload_intercom(hass)
+    async_unload_services(hass)
+    host: PluginHost = hass.data[DOMAIN].pop("plugins")
+    await host.async_unload()
+    await host.async_flush()
     return True

@@ -76,6 +76,15 @@ class SpeakerAwareAgent(conversation.ConversationEntity):
             _LOGGER.exception("Working out who is speaking failed; answering without it")
             turn = Turn(user_input.device_id, user_input.text)
         line = people.prompt_line(turn)
+        host = self.hass.data[DOMAIN].get("plugins")
+        if host is not None:
+            try:
+                extra = await host.async_context(turn)
+            except Exception:
+                _LOGGER.exception("Plugin context failed; answering without it")
+                extra = ""
+            if extra:
+                line = f"{line}\n\n{extra}"
         _LOGGER.debug("Telling %s: %s", self._target, line)
         reply = await conversation.async_converse(
             self.hass,
@@ -100,4 +109,6 @@ class SpeakerAwareAgent(conversation.ConversationEntity):
             people.async_finish(turn, reply)
         except Exception:
             _LOGGER.exception("The turn could not be recorded")
+        if host is not None:
+            host.async_after_turn(turn, reply)
         return reply

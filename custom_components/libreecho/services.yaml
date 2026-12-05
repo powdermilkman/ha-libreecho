@@ -19,3 +19,103 @@ hang_up:
         device:
           filter:
             manufacturer: libreecho
+say:
+  fields:
+    message:
+      required: true
+      example: Dinner is ready
+      selector:
+        text:
+    device_id:
+      selector:
+        device:
+          multiple: true
+    area_id:
+      selector:
+        area:
+          multiple: true
+    person:
+      example: person.austin
+      selector:
+        entity:
+          domain: person
+play_sound:
+  fields:
+    name:
+      example: chime
+      selector:
+        text:
+    url:
+      selector:
+        text:
+    device_id:
+      selector:
+        device:
+          multiple: true
+    area_id:
+      selector:
+        area:
+          multiple: true
+    person:
+      selector:
+        entity:
+          domain: person
+glow:
+  fields:
+    name:
+      default: glow
+      selector:
+        text:
+    colour:
+      default: "#FFB000"
+      selector:
+        text:
+    effect:
+      default: breathe
+      selector:
+        select:
+          options:
+            - breathe
+            - solid
+    brightness:
+      default: 60
+      selector:
+        number:
+          min: 1
+          max: 100
+    minutes:
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 1440
+    device_id:
+      selector:
+        device:
+          multiple: true
+    area_id:
+      selector:
+        area:
+          multiple: true
+    person:
+      selector:
+        entity:
+          domain: person
+clear_glow:
+  fields:
+    name:
+      default: glow
+      selector:
+        text:
+    device_id:
+      selector:
+        device:
+          multiple: true
+    area_id:
+      selector:
+        area:
+          multiple: true
+    person:
+      selector:
+        entity:
+          domain: person

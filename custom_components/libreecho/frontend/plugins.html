@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Plugins · LibreEcho</title>
+  <link rel="stylesheet" href="auth.css">
+  <link rel="stylesheet" href="room-eq.css">
+  <style>
+    .p-row{display:grid;gap:8px;padding:14px 0;border-top:1px solid var(--auth-line)}
+    .p-row:first-child{border-top:0}
+    .p-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+    .p-head strong{font-size:16px}
+    .p-meta{color:var(--auth-muted);font-size:13px}
+    .p-tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--auth-line)}
+    .p-error{color:var(--auth-danger)}
+    .p-grid{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:8px 12px;align-items:center}
+    .p-grid input[type=text],.p-grid select{min-width:0;padding:8px 10px;border:1px solid var(--auth-line);border-radius:10px;background:var(--auth-panel);color:var(--auth-text);font:inherit}
+    .p-table{width:100%;border-collapse:collapse;font-size:14px}
+    .p-table td,.p-table th{text-align:left;padding:6px 8px;border-top:1px solid var(--auth-line)}
+    .p-empty{color:var(--auth-muted)}
+    #p-error{color:var(--auth-danger);min-height:1em}
+  </style>
+</head>
+<body>
+  <main class="room-shell">
+    <header class="room-head">
+      <span class="auth-brand"><img src="mark.svg" alt=""><span><em>Libre</em>Echo</span></span>
+      <p class="auth-kicker">PLUGINS</p>
+      <h1>Plugins</h1>
+      <p class="auth-lede">Plugins add tools, context and settings to the assistant. LibreEcho's own features are plugins too, and others install through HACS like any integration.</p>
+    </header>
+
+    <section id="p-signin" class="room-card room-warn" hidden>
+      <h2>Open this from Home Assistant</h2>
+      <p>Open <strong>LibreEcho</strong> in the Home Assistant sidebar and choose <strong>Plugins</strong>.</p>
+    </section>
+
+    <p id="p-error" role="alert"></p>
+
+    <section id="p-installed" class="room-card" hidden>
+      <h2>Installed</h2>
+      <p class="room-note">A plugin is Python running inside Home Assistant, with the same trust as any HACS integration. Only install ones you trust. Plugin API <span id="p-api"></span>.</p>
+      <div id="p-list"></div>
+    </section>
+
+    <section id="p-models" class="room-card" hidden>
+      <h2>Models</h2>
+      <p class="room-note">Plugins ask for a kind of work, not a model. Change these in Settings, Devices &amp; services, LibreEcho, Configure.</p>
+      <table class="p-table"><tbody id="p-models-list"></tbody></table>
+    </section>
+
+    <section id="p-devices" class="room-card" hidden>
+      <h2>Voice devices</h2>
+      <p class="room-note">Echos and other Assist satellites, and what each can do for plugins.</p>
+      <table class="p-table"><tbody id="p-devices-list"></tbody></table>
+    </section>
+  </main>
+  <script src="plugins.js"></script>
+</body>
+</html>

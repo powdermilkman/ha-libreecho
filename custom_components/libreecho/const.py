@@ -67,3 +67,7 @@ ACTION_INTERCOM_START: Final = "intercom_start"
 ACTION_INTERCOM_END: Final = "intercom_end"
 CALL_STATE_OBJECT_ID: Final = "intercom"
 DND_OBJECT_ID: Final = "do_not_disturb"
+
+# Model roles (models.py): research and background work.
+CONF_RESEARCH_MODEL: Final = "research_model"
+CONF_BACKGROUND_MODEL: Final = "background_model"

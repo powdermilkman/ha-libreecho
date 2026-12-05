@@ -62,16 +62,22 @@
     "link_person": {
       "title": "Link {name} to a Home Assistant person",
       "description": "{name} is a voice in LibreEcho's Voices page but isn't linked to a person in Home Assistant. Features like reminders, calendars and per-person accounts need that link. Open LibreEcho in the sidebar, choose Voices, and pick the person for {name}, or mark {name} as a guest."
+    },
+    "plugin_api": {
+      "title": "The {name} plugin needs a newer LibreEcho",
+      "description": "{name} was written for LibreEcho plugin API {needs}, and this LibreEcho has {has}. Update LibreEcho in HACS; until then the plugin stays off."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Voice ID",
-        "description": "Voice ID works out who is speaking to an Echo. Pick the speech-to-text engine and the conversation agent you normally use; LibreEcho adds a \"Voice ID speech-to-text\" engine and a \"Speaker-aware assistant\" agent that pass everything on to them. Then choose those two in your Echos' Assist pipeline, and turn voice ID on in the Voices page.",
+        "description": "Voice ID works out who is speaking to an Echo. Pick the speech-to-text engine and the conversation agent you normally use; LibreEcho adds a \"Voice ID speech-to-text\" engine and a \"Speaker-aware assistant\" agent that pass everything on to them. Then choose those two in your Echos' Assist pipeline, and turn voice ID on in the Voices page. Research and background models are optional: research handles questions that take several steps, background handles work nobody is waiting for (best a cheap or local model). If they are empty, they use the agent above.",
         "data": {
           "stt_entity_id": "Speech-to-text engine",
-          "agent_id": "Conversation agent"
+          "agent_id": "Conversation agent",
+          "research_model": "Research model (conversation agent)",
+          "background_model": "Background model (AI Task or conversation entity)"
         }
       }
     },
@@ -139,6 +145,114 @@
         "device_id": {
           "name": "Echo",
           "description": "An Echo on a call."
+        }
+      }
+    },
+    "say": {
+      "name": "Say",
+      "description": "Speaks a message on voice devices (Echos and other Assist satellites). With no target, on all of them. Skips devices in do not disturb.",
+      "fields": {
+        "message": {
+          "name": "Message",
+          "description": "What to say."
+        },
+        "device_id": {
+          "name": "Devices",
+          "description": "Echos or other voice satellites."
+        },
+        "area_id": {
+          "name": "Areas",
+          "description": "Every voice device in these areas."
+        },
+        "person": {
+          "name": "Person",
+          "description": "The device this person was last heard on."
+        }
+      }
+    },
+    "play_sound": {
+      "name": "Play a sound",
+      "description": "Plays one of the Echo's sounds by name, or any audio URL on a device with a media player.",
+      "fields": {
+        "name": {
+          "name": "Sound name",
+          "description": "An Echo sound, such as chime."
+        },
+        "url": {
+          "name": "URL",
+          "description": "An audio URL."
+        },
+        "device_id": {
+          "name": "Devices",
+          "description": "Echos or other voice satellites."
+        },
+        "area_id": {
+          "name": "Areas",
+          "description": "Every voice device in these areas."
+        },
+        "person": {
+          "name": "Person",
+          "description": "The device this person was last heard on."
+        }
+      }
+    },
+    "glow": {
+      "name": "Glow",
+      "description": "Lights the ring (or a satellite's LED light) in a colour until cleared or for some minutes. Named, so several glows can come and go. Held back in do not disturb.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "1-15 of a-z, 0-9, _ and -."
+        },
+        "colour": {
+          "name": "Colour",
+          "description": "#RRGGBB."
+        },
+        "effect": {
+          "name": "Effect",
+          "description": "breathe or solid."
+        },
+        "brightness": {
+          "name": "Brightness",
+          "description": "1-100."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "0 keeps it until cleared."
+        },
+        "device_id": {
+          "name": "Devices",
+          "description": "Echos or other voice satellites."
+        },
+        "area_id": {
+          "name": "Areas",
+          "description": "Every voice device in these areas."
+        },
+        "person": {
+          "name": "Person",
+          "description": "The device this person was last heard on."
+        }
+      }
+    },
+    "clear_glow": {
+      "name": "Clear glow",
+      "description": "Clears a named glow, or all of them with the name all.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The glow's name, or all."
+        },
+        "device_id": {
+          "name": "Devices",
+          "description": "Echos or other voice satellites."
+        },
+        "area_id": {
+          "name": "Areas",
+          "description": "Every voice device in these areas."
+        },
+        "person": {
+          "name": "Person",
+          "description": "The device this person was last heard on."
         }
       }
     }

@@ -108,6 +108,31 @@ Forgetting a person deletes all their clips. Voice ID never changes what anyone 
 
 Later, the Echo will make the voiceprint itself with the same model and send only that.
 
+## Plugins
+
+LibreEcho's features beyond the basics come as plugins, and anyone can write one: see
+[PLUGINS.md](PLUGINS.md). The **Plugins** tab lists what's installed, turns plugins on and
+off, holds their per-person settings (such as each person's account for a service), and
+shows the model used for each kind of work and what each voice device can do.
+
+**Voice devices**: plugins and the actions below work on Echos and on other Assist
+satellites, such as Home Assistant Voice PE. Echos can do more (Echo sounds, the sleep
+timer's smooth fade, whisper replies); everything else uses standard Home Assistant
+entities: `assist_satellite.announce`, the device's media player and its LED light.
+
+**Actions** for automations, each with a `device_id`, `area_id` or `person` target (the
+device that person was last heard on; all devices when none is given):
+`libreecho.say`, `libreecho.play_sound`, `libreecho.glow` (a named ring colour until
+cleared), `libreecho.clear_glow`. Do not disturb holds speech, sounds and glows.
+
+**Model roles** (Configure): voice requests use the agent above; *research* and
+*background* can each be a different conversation agent or AI Task entity (for example a
+local Ollama model for background work). Empty roles fall back to the voice agent.
+
+**No code**: a script exposed to Assist is already a tool. The blueprint in
+`blueprints/script/libreecho/person_tool.yaml` adds a `person` field the assistant fills in
+from voice ID.
+
 ## Reminders
 
 Ask the assistant to "remind Sam to call Mum" or "tell Sam dinner is at seven". The
