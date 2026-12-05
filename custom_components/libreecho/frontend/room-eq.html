@@ -74,6 +74,11 @@
           <thead><tr><th scope="col">Frequency</th><th scope="col">Cut</th><th scope="col">Width (Q)</th></tr></thead>
           <tbody id="room-filter-rows"></tbody>
         </table>
+        <label class="room-pick">Strength <select id="room-strength">
+          <option value="0.5" selected>Gentle (half)</option>
+          <option value="0.75">Normal</option>
+          <option value="1">Full</option>
+        </select></label>
         <label class="room-check"><input id="room-allow-boost" type="checkbox"> Also lift wide gaps a little (up to +3 dB)</label>
         <div class="button-row">
           <button id="room-apply" class="auth-submit room-primary" type="button">Apply to this Echo</button>
