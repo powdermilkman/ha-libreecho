@@ -152,7 +152,23 @@ def _state(hass: HomeAssistant, echo: Echo) -> dict[str, Any]:
         "filters": list_to_filters(sensor.state),
         "sweep": dict(ROOM_EQ_SWEEP),
         "owner_eq": None,
+        # The Room EQ page takes the Echo's own voicing (which depends on the
+        # volume) out of the measurement. None: the page assumes a low volume.
+        "voicing_volume": _sweep_volume(hass, echo),
     }
+
+
+def _sweep_volume(hass: HomeAssistant, echo: Echo) -> float | None:
+    """The volume (0-100) the sweep plays at: the reply volume, else the master."""
+    for entity_id in (echo.reply_volume_entity_id, echo.volume_entity_id):
+        state = hass.states.get(entity_id or "")
+        if state is None:
+            continue
+        try:
+            return float(state.state)
+        except ValueError:
+            continue
+    return None
 
 
 async def _call(hass: HomeAssistant, echo: Echo, action: str, data: dict) -> None:
