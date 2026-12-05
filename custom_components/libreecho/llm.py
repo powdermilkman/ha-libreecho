@@ -17,6 +17,8 @@ INTENTS = {
     "LibreEchoCall": "Call a room",
     "LibreEchoRemindPerson": "Remind a person",
     "LibreEchoIAm": "Say who is speaking",
+    "LibreEchoSleepTimer": "Set a sleep timer",
+    "LibreEchoSleepTimerCancel": "Cancel the sleep timer",
 }
 
 

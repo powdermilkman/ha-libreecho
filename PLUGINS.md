@@ -64,6 +64,9 @@ async def async_get_plugin(hass):
   - `api.async_say`, `api.async_play_sound`, `api.async_glow`, `api.async_clear_glow`:
     respect do not disturb (clearing excepted) and check inputs, on Echos and other
     Assist satellites alike.
+  - `api.async_sleep_timer(targets, minutes, fade_seconds=120)`,
+    `api.async_cancel_sleep_timer(targets)`: on the Echo where its firmware can (smooth
+    fade, dimming ring), otherwise in Home Assistant on the device's or its area's player.
   - `api.async_ask_model(role, prompt, instructions=, structure=)` with role `voice`,
     `research` or `background`.
 

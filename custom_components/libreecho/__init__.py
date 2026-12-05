@@ -28,6 +28,8 @@ from .plugins.host import SIGNAL_PLUGINS, PluginHost
 from .plugins.ws import async_setup_ws as async_setup_plugins_ws
 from .services import async_setup_services, async_unload_services
 from .people_intents import INTENT_I_AM, IAmIntent
+from .sleep_intents import INTENT_SLEEP, INTENT_SLEEP_CANCEL, SleepTimerCancelIntent, SleepTimerIntent
+from .sleep_timer import SleepTimers
 from .reminders import INTENT_REMIND, ReminderStore, RemindPersonIntent
 from .room_eq import async_register_sidebar, async_setup_room_eq, async_unload_room_eq
 from .room_sync import RoomSync
@@ -36,7 +38,7 @@ from .speaker.manager import SpeakerID
 from .speaker.store import SpeakerStore
 from .voices import async_setup_voices
 
-PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR, Platform.STT, Platform.SWITCH]
+PLATFORMS = [Platform.CONVERSATION, Platform.NUMBER, Platform.SENSOR, Platform.STT, Platform.SWITCH]
 CLEAN_INTERVAL = timedelta(hours=1)
 
 type LibreEchoConfigEntry = ConfigEntry[RoomSync]
@@ -69,6 +71,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
     hass.data[DOMAIN]["reminders"] = reminders
     intent.async_register(hass, RemindPersonIntent())
     intent.async_register(hass, IAmIntent())
+    hass.data[DOMAIN]["sleep"] = SleepTimers(hass)
+    intent.async_register(hass, SleepTimerIntent())
+    intent.async_register(hass, SleepTimerCancelIntent())
 
     async def clean(_now) -> None:
         await store.async_clean()
@@ -123,6 +128,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -
     await hass.data[DOMAIN].pop("people").async_flush()
     intent.async_remove(hass, INTENT_REMIND)
     intent.async_remove(hass, INTENT_I_AM)
+    intent.async_remove(hass, INTENT_SLEEP)
+    intent.async_remove(hass, INTENT_SLEEP_CANCEL)
+    await hass.data[DOMAIN].pop("sleep").async_stop()
     reminders: ReminderStore = hass.data[DOMAIN].pop("reminders")
     await reminders.async_flush()
     async_unload_intercom(hass)

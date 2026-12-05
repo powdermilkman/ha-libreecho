@@ -1,7 +1,7 @@
 """LibreEcho's building blocks as Home Assistant actions.
 
 The same things plugins can do, for automations and scripts: say something,
-play a sound, glow and clear a glow, on Echos and other Assist satellites.
+play a sound, glow and clear a glow, set or cancel a sleep timer, on Echos and other Assist satellites.
 
 Targets: ``device_id`` and ``area_id`` (one or a list), or ``person`` (a
 person entity or a name): the device that person was last heard on. With no
@@ -26,7 +26,16 @@ SERVICE_SAY = "say"
 SERVICE_PLAY_SOUND = "play_sound"
 SERVICE_GLOW = "glow"
 SERVICE_CLEAR_GLOW = "clear_glow"
-SERVICES = (SERVICE_SAY, SERVICE_PLAY_SOUND, SERVICE_GLOW, SERVICE_CLEAR_GLOW)
+SERVICE_SLEEP_TIMER = "sleep_timer"
+SERVICE_CANCEL_SLEEP_TIMER = "cancel_sleep_timer"
+SERVICES = (
+    SERVICE_SAY,
+    SERVICE_PLAY_SOUND,
+    SERVICE_GLOW,
+    SERVICE_CLEAR_GLOW,
+    SERVICE_SLEEP_TIMER,
+    SERVICE_CANCEL_SLEEP_TIMER,
+)
 
 TARGET = {
     vol.Optional("device_id"): vol.All(cv.ensure_list, [cv.string]),
@@ -48,6 +57,14 @@ GLOW_SCHEMA = vol.Schema(
     }
 )
 CLEAR_SCHEMA = vol.Schema({**TARGET, vol.Optional("name", default="glow"): cv.string})
+SLEEP_SCHEMA = vol.Schema(
+    {
+        **TARGET,
+        vol.Required("minutes"): vol.All(vol.Coerce(int), vol.Range(1, 720)),
+        vol.Optional("fade_seconds", default=120): vol.All(vol.Coerce(int), vol.Range(0, 600)),
+    }
+)
+CANCEL_SLEEP_SCHEMA = vol.Schema(TARGET)
 
 
 def _targets(hass: HomeAssistant, data: dict[str, Any]) -> list[DeviceAdapter]:
@@ -101,11 +118,22 @@ def async_setup_services(hass: HomeAssistant) -> None:
         done = await _api(hass).async_clear_glow(_targets(hass, call.data), call.data["name"])
         return {"device_ids": done}
 
+    async def sleep_timer(call: ServiceCall) -> ServiceResponse:
+        d = call.data
+        done = await _api(hass).async_sleep_timer(_targets(hass, d), d["minutes"], d["fade_seconds"])
+        return {"device_ids": done}
+
+    async def cancel_sleep_timer(call: ServiceCall) -> ServiceResponse:
+        done = await _api(hass).async_cancel_sleep_timer(_targets(hass, call.data))
+        return {"device_ids": done}
+
     for name, handler, schema in (
         (SERVICE_SAY, say, SAY_SCHEMA),
         (SERVICE_PLAY_SOUND, play_sound, SOUND_SCHEMA),
         (SERVICE_GLOW, glow, GLOW_SCHEMA),
         (SERVICE_CLEAR_GLOW, clear_glow, CLEAR_SCHEMA),
+        (SERVICE_SLEEP_TIMER, sleep_timer, SLEEP_SCHEMA),
+        (SERVICE_CANCEL_SLEEP_TIMER, cancel_sleep_timer, CANCEL_SLEEP_SCHEMA),
     ):
         hass.services.async_register(
             DOMAIN, name, handler, schema=schema, supports_response=SupportsResponse.OPTIONAL

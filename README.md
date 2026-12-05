@@ -123,7 +123,24 @@ entities: `assist_satellite.announce`, the device's media player and its LED lig
 **Actions** for automations, each with a `device_id`, `area_id` or `person` target (the
 device that person was last heard on; all devices when none is given):
 `libreecho.say`, `libreecho.play_sound`, `libreecho.glow` (a named ring colour until
-cleared), `libreecho.clear_glow`. Do not disturb holds speech, sounds and glows.
+cleared), `libreecho.clear_glow`, `libreecho.sleep_timer` (`minutes`, `fade_seconds`),
+`libreecho.cancel_sleep_timer`. Do not disturb holds speech, sounds and glows.
+
+## Sleep timer
+
+"Stop playing in 30 minutes" (or "sleep timer for an hour") on any voice device fades out
+what plays there over the last 2 minutes and pauses it; "cancel the sleep timer" stops
+it. The assistant gets two tools for this. Each voice device also gets a **Sleep timer**
+number: set the minutes to start or change it, 0 to cancel; it shows the minutes left.
+
+- On an Echo with LibreEcho-UI's sleep timer (firmware with the `sleep_timer` action) the
+  Echo runs it: a smooth volume fade, a dim glow on the ring that fades with it, and a
+  pause through Music Assistant so an audiobook keeps its place. A press of the Action
+  button during the fade cancels it.
+- Anywhere else (Voice PE, older Echo firmware) Home Assistant runs it on the device's
+  media player, or on one playing in the same area: the volume steps down every 5 s,
+  then pause (or stop), and the old volume comes back. A `libreecho_sleep_timer` event
+  fires with `finished` or `cancelled`.
 
 **Model roles** (Configure): voice requests use the agent above; *research* and
 *background* can each be a different conversation agent or AI Task entity (for example a

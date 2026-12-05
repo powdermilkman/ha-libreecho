@@ -17,8 +17,8 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
 from .. import models
+from ..const import DND_OBJECT_ID, DOMAIN
 from ..adapters import DeviceAdapter, NotSupported, async_get_adapter, async_resolve
-from ..const import DND_OBJECT_ID
 from ..devices import matches_object_id
 
 if TYPE_CHECKING:
@@ -111,6 +111,23 @@ class LibreEchoAPI:
 
     async def async_clear_glow(self, targets: list[DeviceAdapter], name: str) -> list[str]:
         return await self._each(targets, False, lambda d: d.async_clear_glow(name))
+
+    async def async_sleep_timer(
+        self, targets: list[DeviceAdapter], minutes: int, fade_seconds: int = 120
+    ) -> list[str]:
+        """Fade out and stop playback after ``minutes`` (1-720) on each target.
+
+        Runs on the Echo where its firmware can (smooth fade, dimming ring),
+        otherwise in Home Assistant on the device's (or its area's) player.
+        """
+        timers = self.hass.data[DOMAIN]["sleep"]
+        return await self._each(
+            targets, False, lambda d: timers.async_start(d, minutes, fade_seconds)
+        )
+
+    async def async_cancel_sleep_timer(self, targets: list[DeviceAdapter]) -> list[str]:
+        timers = self.hass.data[DOMAIN]["sleep"]
+        return await self._each(targets, False, timers.async_cancel)
 
     async def _each(self, targets, respect_dnd, call) -> list[str]:
         done: list[str] = []

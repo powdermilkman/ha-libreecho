@@ -90,6 +90,11 @@
       "speaker": {
         "name": "Speaker"
       }
+    },
+    "number": {
+      "sleep_timer": {
+        "name": "Sleep timer"
+      }
     }
   },
   "config_subentries": {
@@ -242,6 +247,50 @@
           "name": "Name",
           "description": "The glow's name, or all."
         },
+        "device_id": {
+          "name": "Devices",
+          "description": "Echos or other voice satellites."
+        },
+        "area_id": {
+          "name": "Areas",
+          "description": "Every voice device in these areas."
+        },
+        "person": {
+          "name": "Person",
+          "description": "The device this person was last heard on."
+        }
+      }
+    },
+    "sleep_timer": {
+      "name": "Sleep timer",
+      "description": "Fade out and stop what plays after some minutes. On an Echo the fade runs on the Echo and Music Assistant keeps the book's place; elsewhere Home Assistant fades the media player.",
+      "fields": {
+        "device_id": {
+          "name": "Devices",
+          "description": "Echos or other voice satellites."
+        },
+        "area_id": {
+          "name": "Areas",
+          "description": "Every voice device in these areas."
+        },
+        "person": {
+          "name": "Person",
+          "description": "The device this person was last heard on."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "Minutes until playback stops (1-720). Setting it again changes the timer."
+        },
+        "fade_seconds": {
+          "name": "Fade",
+          "description": "Seconds of fading at the end (0-600)."
+        }
+      }
+    },
+    "cancel_sleep_timer": {
+      "name": "Cancel sleep timer",
+      "description": "Stop the sleep timer and put the volume back if it was fading.",
+      "fields": {
         "device_id": {
           "name": "Devices",
           "description": "Echos or other voice satellites."

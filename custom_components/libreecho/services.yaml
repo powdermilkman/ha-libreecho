@@ -119,3 +119,48 @@ clear_glow:
       selector:
         entity:
           domain: person
+sleep_timer:
+  fields:
+    minutes:
+      required: true
+      example: 30
+      selector:
+        number:
+          min: 1
+          max: 720
+          unit_of_measurement: min
+          mode: box
+    fade_seconds:
+      default: 120
+      selector:
+        number:
+          min: 0
+          max: 600
+          unit_of_measurement: s
+          mode: box
+    device_id:
+      selector:
+        device:
+          multiple: true
+    area_id:
+      selector:
+        area:
+          multiple: true
+    person:
+      selector:
+        entity:
+          domain: person
+cancel_sleep_timer:
+  fields:
+    device_id:
+      selector:
+        device:
+          multiple: true
+    area_id:
+      selector:
+        area:
+          multiple: true
+    person:
+      selector:
+        entity:
+          domain: person
