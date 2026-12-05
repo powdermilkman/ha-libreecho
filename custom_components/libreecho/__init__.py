@@ -15,22 +15,45 @@ from pathlib import Path
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import intent
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_interval
 
+from .builtin import builtin_plugins
 from .const import DOMAIN
+from .inbox import Inbox
+from .inbox_intents import INTENT_READ_INBOX, ReadInboxIntent
 from .intercom import async_setup_intercom, async_unload_intercom
 from .music_follow import MusicFollow
+from .people import People
+from .people_intents import INTENT_I_AM, IAmIntent
+from .plugins.host import SIGNAL_PLUGINS, PluginHost
+from .plugins.ws import async_setup_ws as async_setup_plugins_ws
 from .reminders import INTENT_REMIND, ReminderStore, RemindPersonIntent
-from .room_eq import async_setup_room_eq, async_unload_room_eq
+from .room_eq import async_register_sidebar, async_setup_room_eq, async_unload_room_eq
 from .room_sync import RoomSync
+from .services import async_setup_services, async_unload_services
+from .sleep_intents import (
+    INTENT_SLEEP,
+    INTENT_SLEEP_CANCEL,
+    SleepTimerCancelIntent,
+    SleepTimerIntent,
+)
+from .sleep_timer import SleepTimers
 from .speaker.embedder import Embedder
 from .speaker.manager import SpeakerID
 from .speaker.store import SpeakerStore
 from .voices import async_setup_voices
 
-PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR, Platform.STT, Platform.SWITCH]
+PLATFORMS = [
+    Platform.CONVERSATION,
+    Platform.NOTIFY,
+    Platform.NUMBER,
+    Platform.SENSOR,
+    Platform.STT,
+    Platform.SWITCH,
+]
 CLEAN_INTERVAL = timedelta(hours=1)
 
 type LibreEchoConfigEntry = ConfigEntry[RoomSync]
@@ -51,13 +74,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
     speaker = SpeakerID(hass, store, Embedder(hass, base / "models"))
     hass.data.setdefault(DOMAIN, {})["speaker"] = speaker
     await store.async_clean()
+    people = People(hass, speaker)
+    await people.async_load()
+    hass.data[DOMAIN]["people"] = people
+    people.async_check_links()
+    host = PluginHost(hass)
+    await host.async_load()
+    hass.data[DOMAIN]["plugins"] = host
     reminders = ReminderStore(hass)
     await reminders.async_load()
     hass.data[DOMAIN]["reminders"] = reminders
     intent.async_register(hass, RemindPersonIntent())
+    intent.async_register(hass, IAmIntent())
+    hass.data[DOMAIN]["sleep"] = SleepTimers(hass)
+    intent.async_register(hass, SleepTimerIntent())
+    intent.async_register(hass, SleepTimerCancelIntent())
+    inbox = Inbox(hass, reminders)
+    hass.data[DOMAIN]["inbox"] = inbox
+    intent.async_register(hass, ReadInboxIntent())
 
     async def clean(_now) -> None:
         await store.async_clean()
+        people.prune()
 
     entry.async_on_unload(async_track_time_interval(hass, clean, CLEAN_INTERVAL))
     entry.async_on_unload(entry.add_update_listener(_options_changed))
@@ -72,6 +110,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
             hass, speaker.embedder.async_load(), "libreecho speaker model"
         )
     async_setup_intercom(hass)
+    async_setup_services(hass)
+    if not hass.data[DOMAIN].get("plugins_ws"):
+        async_setup_plugins_ws(hass)
+        hass.data[DOMAIN]["plugins_ws"] = True
+    for plugin in builtin_plugins():
+        await host.async_add(plugin)
+    await host.async_discover()
+    inbox.async_start()
+
+    async def plugins_changed() -> None:
+        if hass.data.get(DOMAIN, {}).get("plugins") is host:
+            await async_register_sidebar(hass)
+
+    @callback
+    def on_plugins_changed() -> None:
+        hass.async_create_task(plugins_changed(), "libreecho sidebar")
+
+    entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_PLUGINS, on_plugins_changed))
+    await async_register_sidebar(hass)
     return True
 
 
@@ -89,8 +146,19 @@ async def async_unload_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -
     async_unload_room_eq(hass)
     speaker: SpeakerID = hass.data[DOMAIN].pop("speaker")
     await speaker.store.async_flush()
+    await hass.data[DOMAIN].pop("people").async_flush()
     intent.async_remove(hass, INTENT_REMIND)
+    intent.async_remove(hass, INTENT_I_AM)
+    intent.async_remove(hass, INTENT_SLEEP)
+    intent.async_remove(hass, INTENT_SLEEP_CANCEL)
+    intent.async_remove(hass, INTENT_READ_INBOX)
+    hass.data[DOMAIN].pop("inbox").async_stop()
+    await hass.data[DOMAIN].pop("sleep").async_stop()
     reminders: ReminderStore = hass.data[DOMAIN].pop("reminders")
     await reminders.async_flush()
     async_unload_intercom(hass)
+    async_unload_services(hass)
+    host: PluginHost = hass.data[DOMAIN].pop("plugins")
+    await host.async_unload()
+    await host.async_flush()
     return True

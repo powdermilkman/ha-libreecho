@@ -1,0 +1,35 @@
+blueprint:
+  name: LibreEcho tool that knows who is asking
+  description: >-
+    A script the assistant can call as a tool, with a `person` field the
+    assistant fills in from voice ID ("the person speaking is Austin").
+    Expose the script to Assist, give it a clear description, and use
+    `{{ person }}` (a name) or `{{ person_entity }}` (their person entity, when
+    LibreEcho knows it) in the actions.
+  domain: script
+  author: LibreEcho
+  input:
+    actions:
+      name: Actions
+      description: What to do. The variables person and person_entity are set.
+      selector:
+        action: {}
+fields:
+  person:
+    name: Person
+    description: >-
+      The name of the person asking. Use the name voice recognition gave for
+      the person speaking; leave empty if it is not known.
+    required: false
+    selector:
+      text: {}
+sequence:
+  - variables:
+      person_entity: >-
+        {% set ns = namespace(found='') %}
+        {% for s in states.person if s.name | lower == (person | default('') | lower) %}
+          {% set ns.found = s.entity_id %}
+        {% endfor %}
+        {{ ns.found }}
+  - sequence: !input actions
+mode: parallel

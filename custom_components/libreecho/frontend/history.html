@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>History · LibreEcho</title>
+  <link rel="stylesheet" href="auth.css">
+  <link rel="stylesheet" href="room-eq.css">
+  <style>
+    .h-filters{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+    .h-filters select{flex:1 1 160px;min-width:0;padding:10px 12px;border:1px solid var(--auth-line);border-radius:12px;background:var(--auth-panel);color:var(--auth-text);font:inherit}
+    .h-row{display:grid;gap:4px;padding:12px 0;border-top:1px solid var(--auth-line)}
+    .h-row:first-child{border-top:0}
+    .h-head{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+    .h-head strong{font-size:15px}
+    .h-meta{color:var(--auth-muted);font-size:13px}
+    .h-said{margin:0}
+    .h-reply{margin:0;color:var(--auth-muted)}
+    .h-tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--auth-line)}
+    .h-tag.known{color:var(--auth-green)}
+    .h-tag.probably{color:var(--auth-cyan)}
+    .h-tag.guest,.h-tag.unknown{color:var(--auth-muted)}
+    .h-btn{padding:10px 14px;border:1px solid var(--auth-line);border-radius:12px;background:var(--auth-panel-2);color:var(--auth-danger);font:inherit;font-weight:700;cursor:pointer}
+    .h-empty{color:var(--auth-muted)}
+    .h-error{color:var(--auth-danger);min-height:1em}
+  </style>
+</head>
+<body>
+  <main class="room-shell">
+    <header class="room-head">
+      <span class="auth-brand"><img src="mark.svg" alt=""><span><em>Libre</em>Echo</span></span>
+      <p class="auth-kicker">HISTORY</p>
+      <h1>Who said what</h1>
+      <p class="auth-lede">Every request to the speaker-aware assistant, with who said it and how sure voice ID was. Kept for 30 days.</p>
+    </header>
+
+    <section id="h-signin" class="room-card room-warn" hidden>
+      <h2>Open this from Home Assistant</h2>
+      <p>Open <strong>LibreEcho</strong> in the Home Assistant sidebar and choose <strong>History</strong>.</p>
+    </section>
+
+    <p id="h-error" class="h-error" role="alert"></p>
+
+    <section id="h-card" class="room-card" hidden>
+      <div class="h-filters">
+        <select id="h-person" aria-label="Who"><option value="">Everyone</option></select>
+        <select id="h-confidence" aria-label="How sure">
+          <option value="">Any answer</option>
+          <option value="known">Known</option>
+          <option value="probably">Probably</option>
+          <option value="unknown">Unknown</option>
+          <option value="guest">Guest</option>
+        </select>
+      </div>
+      <p id="h-note" class="room-note" hidden>Voice ID is off, so every request shows as unknown. Turn it on in Voices.</p>
+      <div id="h-list"></div>
+      <p><button id="h-clear" type="button" class="h-btn">Delete all history</button></p>
+    </section>
+  </main>
+  <script src="history.js"></script>
+</body>
+</html>

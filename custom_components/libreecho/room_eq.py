@@ -107,6 +107,26 @@ async def async_setup_room_eq(hass: HomeAssistant) -> None:
         websocket_api.async_register_command(hass, ws_apply)
         websocket_api.async_register_command(hass, ws_ident)
         domain_data["room_eq_static"] = True
+    await async_register_sidebar(hass)
+
+
+CORE_PAGES = [
+    {"id": "room-eq", "title": "Room EQ", "page": f"{STATIC_URL}/room-eq.html"},
+    {"id": "voices", "title": "Voices", "page": f"{STATIC_URL}/voices.html"},
+    {"id": "history", "title": "History", "page": f"{STATIC_URL}/history.html"},
+]
+PLUGINS_PAGE = {"id": "plugins", "title": "Plugins", "page": f"{STATIC_URL}/plugins.html"}
+
+
+async def async_register_sidebar(hass: HomeAssistant) -> None:
+    """The one LibreEcho sidebar entry: core tabs, plugins' tabs, then Plugins.
+
+    Registered again whenever plugins change, since a panel's tabs are fixed
+    when it is registered.
+    """
+    host = hass.data.get(DOMAIN, {}).get("plugins")
+    pages = [*CORE_PAGES, *(host.tabs() if host else []), PLUGINS_PAGE]
+    async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL_PATH,
@@ -114,13 +134,7 @@ async def async_setup_room_eq(hass: HomeAssistant) -> None:
         sidebar_title="LibreEcho",
         sidebar_icon="mdi:speaker-wireless",
         module_url=f"{STATIC_URL}/panel.js",
-        config={
-            "title": "LibreEcho",
-            "pages": [
-                {"id": "room-eq", "title": "Room EQ", "page": f"{STATIC_URL}/room-eq.html"},
-                {"id": "voices", "title": "Voices", "page": f"{STATIC_URL}/voices.html"},
-            ],
-        },
+        config={"title": "LibreEcho", "pages": pages},
         require_admin=True,
     )
 

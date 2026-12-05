@@ -188,9 +188,19 @@
         await ws({ type: 'libreecho/voices/person/delete', person_id: p.id });
         load();
       }, 'bad');
+      const call = el('input', { type: 'text', value: p.call_name || '', placeholder: 'Call them ' + p.name, maxLength: 64, ariaLabel: 'What the assistant calls ' + p.name });
+      call.onchange = async () => { await ws({ type: 'libreecho/voices/person/update', person_id: p.id, call_name: call.value.trim() || null }); load(); };
+      const style = el('select', { ariaLabel: 'Reply length for ' + p.name });
+      for (const [value, label] of [['short', 'Short replies'], ['normal', 'Normal replies'], ['chatty', 'Chatty replies']]) {
+        style.append(el('option', { value, textContent: label, selected: value === (p.reply_style || 'normal') }));
+      }
+      style.onchange = async () => { await ws({ type: 'libreecho/voices/person/update', person_id: p.id, reply_style: style.value }); load(); };
+      const heard = p.last_heard ? 'last heard ' + when(p.last_heard.when) + (p.last_heard.device_name ? ' on ' + p.last_heard.device_name : '') : '';
       list.append(el('div', { className: 'v-row' }, [
-        el('div', { className: 'v-head' }, [el('strong', { textContent: p.name }), el('span', { className: 'v-meta', textContent: (p.guest ? 'guest · ' : '') + p.clips + ' clip' + (p.clips === 1 ? '' : 's') })]),
+        el('div', { className: 'v-head' }, [el('strong', { textContent: p.name }), el('span', { className: 'v-meta', textContent: [(p.guest ? 'guest' : ''), p.clips + ' clip' + (p.clips === 1 ? '' : 's'), heard].filter(Boolean).join(' · ') })]),
+        p.guest || p.person_entity_id ? '' : el('p', { className: 'v-error', textContent: 'Link ' + p.name + ' to a Home Assistant person so reminders, calendars and accounts know who they are.' }),
         p.guest ? '' : el('div', { className: 'v-actions' }, [link]),
+        p.guest ? '' : el('div', { className: 'v-actions' }, [call, style]),
         el('div', { className: 'v-actions' }, [rename, listen, forget]),
         clips,
         p.guest ? '' : reminders(p)
@@ -208,7 +218,7 @@
 
   /* New clips and the setup check update by themselves, but never while
      someone is typing, choosing or listening. */
-  const shape = s => JSON.stringify([s.inbox.map(c => c.id), s.people.map(p => [p.id, p.name, p.clips]), s.setup]);
+  const shape = s => JSON.stringify([s.inbox.map(c => c.id), s.people.map(p => [p.id, p.name, p.clips, p.person_entity_id, p.call_name, p.reply_style, p.last_heard && p.last_heard.when]), s.setup]);
   async function refresh() {
     if (document.hidden || !state) return;
     const busy = document.activeElement && document.activeElement !== document.body;
