@@ -11,11 +11,11 @@ adds the things ESPHome alone cannot do:
 - **Setup prompts.** An Echo with no room shows up in **Settings → Repairs** asking which
   room it is in. An Echo that names a room Home Assistant has no area for offers to create
   it. An Echo whose firmware is too old for room sync says so.
-- **Room EQ page.** A **Room EQ** page in the sidebar (admins only) runs the Echo's
+- **Room EQ page.** A **Room EQ** tab in the **LibreEcho** sidebar entry (admins only) runs the Echo's
   phone-microphone room calibration. Because it is served from Home Assistant, your phone
   gets the microphone over Home Assistant's own HTTPS address, with no certificate warning
   from the Echo's self-signed certificate.
-- **Who's speaking (voice ID).** Off until you turn it on in the **Voices** page. The
+- **Who's speaking (voice ID).** Off until you turn it on in the **Voices** tab of the **LibreEcho** sidebar entry. The
   assistant is told who is talking ("The person speaking is Sam"), each Echo gets a
   **Speaker** sensor, and a `libreecho_speaker` event fires for each command. Voices it
   does not know wait under **Who's this?** for you to name them; each clip you name helps.
@@ -89,7 +89,7 @@ drop Home Assistant's connection.
 2. **Settings → Voice assistants**: in your Echos' assistant choose **Voice ID
    speech-to-text** and **Speaker-aware assistant**. They pass everything on to the engine
    and agent from step 1, so nothing else changes.
-3. Open **Voices** in the sidebar and turn on **Recognise who is speaking**. This downloads
+3. Open **LibreEcho** in the sidebar, choose **Voices**, and turn on **Recognise who is speaking**. This downloads
    the 26 MB WeSpeaker ResNet34 voice model once, from the sherpa-onnx GitHub release, and
    checks its SHA-256.
 

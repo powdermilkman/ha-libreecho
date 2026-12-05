@@ -13,19 +13,13 @@ from typing import Any
 from aiohttp import web
 import voluptuous as vol
 
-from homeassistant.components import panel_custom, websocket_api
-from homeassistant.components.frontend import async_remove_panel
+from homeassistant.components import websocket_api
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import HomeAssistant, callback
 import homeassistant.helpers.config_validation as cv
 
-from .const import (
-    DOMAIN,
-    PANEL_COMPONENT,
-    STATIC_URL,
-    VOICES_PANEL_URL_PATH,
-)
+from .const import DOMAIN
 from .reminders import JOINERS, MESSAGE_MAX, ReminderStore
 from .speaker.embedder import MODEL_ID
 from .speaker.manager import SpeakerID
@@ -42,7 +36,7 @@ def _speaker(hass: HomeAssistant) -> SpeakerID:
 
 
 async def async_setup_voices(hass: HomeAssistant) -> None:
-    """Register the commands and view once, and add the sidebar page."""
+    """Register the commands and view once (the page is a tab of the LibreEcho entry)."""
     domain_data = hass.data.setdefault(DOMAIN, {})
     if not domain_data.get("voices_static"):
         hass.http.register_view(ClipView())
@@ -59,21 +53,6 @@ async def async_setup_voices(hass: HomeAssistant) -> None:
         ):
             websocket_api.async_register_command(hass, command)
         domain_data["voices_static"] = True
-    await panel_custom.async_register_panel(
-        hass,
-        frontend_url_path=VOICES_PANEL_URL_PATH,
-        webcomponent_name=PANEL_COMPONENT,
-        sidebar_title="Voices",
-        sidebar_icon="mdi:account-voice",
-        module_url=f"{STATIC_URL}/panel.js",
-        config={"page": f"{STATIC_URL}/voices.html", "title": "Voices"},
-        require_admin=True,
-    )
-
-
-@callback
-def async_unload_voices(hass: HomeAssistant) -> None:
-    async_remove_panel(hass, VOICES_PANEL_URL_PATH, warn_if_unknown=False)
 
 
 class ClipView(HomeAssistantView):
