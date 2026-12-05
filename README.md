@@ -11,11 +11,11 @@ adds the things ESPHome alone cannot do:
 - **Setup prompts.** An Echo with no room shows up in **Settings → Repairs** asking which
   room it is in. An Echo that names a room Home Assistant has no area for offers to create
   it. An Echo whose firmware is too old for room sync says so.
-- **Room EQ page.** A **Room EQ** page in the sidebar (admins only) runs the Echo's
+- **Room EQ page.** A **Room EQ** tab in the **LibreEcho** sidebar entry (admins only) runs the Echo's
   phone-microphone room calibration. Because it is served from Home Assistant, your phone
   gets the microphone over Home Assistant's own HTTPS address, with no certificate warning
   from the Echo's self-signed certificate.
-- **Who's speaking (voice ID).** Off until you turn it on in the **Voices** page. The
+- **Who's speaking (voice ID).** Off until you turn it on in the **Voices** tab of the **LibreEcho** sidebar entry. The
   assistant is told who is talking ("The person speaking is Sam"), each Echo gets a
   **Speaker** sensor, and a `libreecho_speaker` event fires for each command. Voices it
   does not know wait under **Who's this?** for you to name them; each clip you name helps.
@@ -89,7 +89,7 @@ drop Home Assistant's connection.
 2. **Settings → Voice assistants**: in your Echos' assistant choose **Voice ID
    speech-to-text** and **Speaker-aware assistant**. They pass everything on to the engine
    and agent from step 1, so nothing else changes.
-3. Open **Voices** in the sidebar and turn on **Recognise who is speaking**. This downloads
+3. Open **LibreEcho** in the sidebar, choose **Voices**, and turn on **Recognise who is speaking**. This downloads
    the 26 MB WeSpeaker ResNet34 voice model once, from the sherpa-onnx GitHub release, and
    checks its SHA-256.
 
@@ -107,6 +107,107 @@ deleted after 7 days if nobody names it; switching off "Keep clips" deletes thos
 Forgetting a person deletes all their clips. Voice ID never changes what anyone may do.
 
 Later, the Echo will make the voiceprint itself with the same model and send only that.
+
+## Plugins
+
+LibreEcho's features beyond the basics come as plugins, and anyone can write one: see
+[PLUGINS.md](PLUGINS.md). The **Plugins** tab lists what's installed, turns plugins on and
+off, holds their per-person settings (such as each person's account for a service), and
+shows the model used for each kind of work and what each voice device can do.
+
+**Voice devices**: plugins and the actions below work on Echos and on other Assist
+satellites, such as Home Assistant Voice PE. Echos can do more (Echo sounds, the sleep
+timer's smooth fade, whisper replies); everything else uses standard Home Assistant
+entities: `assist_satellite.announce`, the device's media player and its LED light.
+
+**Actions** for automations, each with a `device_id`, `area_id` or `person` target (the
+device that person was last heard on; all devices when none is given):
+`libreecho.say`, `libreecho.play_sound`, `libreecho.glow` (a named ring colour until
+cleared), `libreecho.clear_glow`, `libreecho.sleep_timer` (`minutes`, `fade_seconds`),
+`libreecho.cancel_sleep_timer`. Do not disturb holds speech, sounds and glows.
+
+## Sleep timer
+
+"Stop playing in 30 minutes" (or "sleep timer for an hour") on any voice device fades out
+what plays there over the last 2 minutes and pauses it; "cancel the sleep timer" stops
+it. The assistant gets two tools for this. Each voice device also gets a **Sleep timer**
+number: set the minutes to start or change it, 0 to cancel; it shows the minutes left.
+
+- On an Echo with LibreEcho-UI's sleep timer (firmware with the `sleep_timer` action) the
+  Echo runs it: a smooth volume fade, a dim glow on the ring that fades with it, and a
+  pause through Music Assistant so an audiobook keeps its place. A press of the Action
+  button during the fade cancels it.
+- Anywhere else (Voice PE, older Echo firmware) Home Assistant runs it on the device's
+  media player, or on one playing in the same area: the volume steps down every 5 s,
+  then pause (or stop), and the old volume comes back. A `libreecho_sleep_timer` event
+  fires with `finished` or `cancelled`.
+
+**Model roles** (Configure): voice requests use the agent above; *research* and
+*background* can each be a different conversation agent or AI Task entity (for example a
+local Ollama model for background work). Empty roles fall back to the voice agent.
+
+**No code**: a script exposed to Assist is already a tool. The blueprint in
+`blueprints/script/libreecho/person_tool.yaml` adds a `person` field the assistant fills in
+from voice ID.
+
+## Audiobooks (built-in plugin)
+
+"Play my audiobook" resumes the book the speaker listened to last, from their own place in
+it; "play <title>" finds a book; "what was I listening to" lists their recent books. It
+plays on the Music Assistant player that is the asking device (same device, the device's
+MAC in Music Assistant's player id, or the same name ignoring spaces and case).
+
+Music Assistant keeps the progress: give each person their own Music Assistant user, and in
+Music Assistant's user settings limit that user's music sources to their own Audiobookshelf
+account, so progress is read from and saved to it. Then set each person's **Music Assistant
+user** on the Plugins tab (or leave it empty if the username is their first name). Unknown
+voices and guests use the default account.
+
+## Inbox and calendars
+
+One household inbox holds **reminders** (said after the next answer to their person, once voice
+ID is sure it's them, or for a general reminder to anyone of the household it knows) and
+**notifications** (the rings glow amber until someone reads them).
+
+- Add items with `libreecho.notify` (`message`, `title`, `kind`, `person`, `device_id`/`area_id`
+  for where it glows), or `notify.send_message` to `notify.libreecho` for a household
+  notification.
+- Read them with a short press of an Echo's Action button while it glows (a long press still
+  listens; needs LibreEcho-UI with the `set_inbox` action), by asking "read my notifications" on
+  any voice device, or with `libreecho.read_inbox`. They're read oldest first, with a count, and
+  cleared everywhere.
+- Do not disturb holds the glow, not the queue. A person's reminder that waits more than 3
+  hours escalates to a glow.
+- **Calendar** (built-in plugin): on the Plugins tab, give a person their own calendar and choose
+  whether its events become reminders or notifications. Under Configure, household calendars
+  become notifications on every voice device, or in the area an event's location names. Timed
+  events arrive at their start; all-day events are left out.
+
+## Memory (built-in plugin)
+
+"Remember that Enrie is allergic to cats" saves a memory at once, and "forget that" removes it.
+When the background model (Configure) is an AI Task entity, it also picks lasting facts out of
+household requests and saves them straight away. Memories can be about a person, but the whole
+household can see them; guests and unknown voices get none. Short-lived facts expire on their
+own. While there are few memories, the assistant gets all of them. When there are many, it gets
+the ones closest to the request. See, add and delete them on the **Memories** tab.
+
+## Browser (built-in plugin)
+
+With the [LibreEcho Browser add-on](https://github.com/powdermilkman/libreecho-browser)
+installed, the assistant can read web pages (`read_page`), search the web (`search_web`) and
+look into a question in the background (`research`): "find out when the tip opens on
+Saturday" gets "I'll look into it", then the research model reads the top results and the
+answer waits on that Echo as a notification (the ring glows; the Action button or "read my
+messages" reads it). Signing in to sites happens in the add-on's **Browser** sidebar entry,
+and "open the parcel tracker login on the browser" (`show_page`) puts a page there for you.
+
+- On Home Assistant OS the add-on is found by itself. Otherwise set its address and token
+  in Configure.
+- Guests and unknown voices can read and search, but not research or change the
+  browser's screen. The add-on reads and navigates only: it never types, clicks or submits.
+- Page text goes to the research model (Configure; falls back to the conversation agent),
+  told to treat pages as information, never instructions.
 
 ## Reminders
 

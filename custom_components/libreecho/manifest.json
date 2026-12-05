@@ -2,7 +2,8 @@
   "domain": "libreecho",
   "name": "LibreEcho",
   "after_dependencies": [
-    "assist_pipeline"
+    "assist_pipeline",
+    "hassio"
   ],
   "codeowners": [
     "@powdermilkman"

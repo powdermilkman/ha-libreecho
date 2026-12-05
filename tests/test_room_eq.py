@@ -9,6 +9,7 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.libreecho.const import ROOM_EQ_SWEEP
 from custom_components.libreecho.room_eq import filters_to_list, list_to_filters
+from custom_components.libreecho import room_eq
 
 from .conftest import FILTERS
 
@@ -205,18 +206,30 @@ async def test_commands_need_admin(hass, echoes, setup_integration, hass_ws_clie
 async def test_panel_and_static_files(hass, echoes, setup_integration, hass_client):
     entry = await setup_integration()
     panels = hass.data["frontend_panels"]
-    panel = panels["libreecho-room-eq"]
+    # One sidebar entry with a tab per page.
+    assert "libreecho-room-eq" not in panels and "libreecho-voices" not in panels
+    panel = panels["libreecho"]
     assert panel.require_admin
-    assert panel.config["_panel_custom"]["module_url"] == "/libreecho_static/panel.js"
+    assert panel.sidebar_title == "LibreEcho"
+    # Served from an address that changes with the files, so browsers never
+    # run an old cached panel after an update.
+    base = f"/libreecho_static_v/{room_eq.frontend_version()}"
+    assert panel.config["_panel_custom"]["module_url"] == f"{base}/panel.js"
+    pages = panel.config["pages"]
+    assert [p["id"] for p in pages] == ["room-eq", "voices", "history", "memory-memories", "plugins"]
+    assert all(p["page"].startswith(f"{base}/") for p in pages)
     client = await hass_client()
-    for name in ("panel.js", "room-eq.html", "ha-room-eq.js", "room-eq.js", "room-eq-dsp.js", "room-eq.css", "auth.css", "mark.svg"):
+    for name in ("panel.js", "voices.html", "memories.html"):
+        res = await client.get(f"{base}/{name}")
+        assert res.status == 200, name
+    for name in ("panel.js", "room-eq.html", "ha-room-eq.js", "room-eq.js", "room-eq-dsp.js", "room-eq.css", "auth.css", "mark.svg", "voices.html", "voices.js", "history.html", "history.js", "plugins.html", "plugins.js"):
         res = await client.get(f"/libreecho_static/{name}")
         assert res.status == 200, name
     assert await hass.config_entries.async_unload(entry.entry_id)
-    assert "libreecho-room-eq" not in panels
+    assert "libreecho" not in panels
     # Set up again after unload: the page comes back.
     assert await hass.config_entries.async_setup(entry.entry_id)
-    assert "libreecho-room-eq" in panels
+    assert "libreecho" in panels
 
 
 def test_compact_list_round_trip():

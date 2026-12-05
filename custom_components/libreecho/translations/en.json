@@ -4,10 +4,15 @@
       "user": {
         "title": "LibreEcho",
         "description": "Adds room sync, setup prompts and the Room EQ page for every LibreEcho Echo you have added with the ESPHome integration. Nothing else needs setting up."
+      },
+      "hassio_confirm": {
+        "title": "LibreEcho Browser found",
+        "description": "Set up LibreEcho with the LibreEcho Browser add-on, so the assistant can read web pages, search and research questions?"
       }
     },
     "abort": {
-      "single_instance_allowed": "LibreEcho is already set up. It covers every Echo."
+      "single_instance_allowed": "LibreEcho is already set up. It covers every Echo.",
+      "browser_incomplete": "The browser add-on sent an incomplete address. Restart the add-on."
     }
   },
   "issues": {
@@ -58,16 +63,34 @@
     "old_firmware": {
       "title": "{name} needs a firmware update for room sync",
       "description": "This Echo's firmware does not offer its room to Home Assistant yet, so its room and area cannot be kept in step. Update the Echo, then restart Home Assistant or reload the Echo in the ESPHome integration."
+    },
+    "link_person": {
+      "title": "Link {name} to a Home Assistant person",
+      "description": "{name} is a voice in LibreEcho's Voices page but isn't linked to a person in Home Assistant. Features like reminders, calendars and per-person accounts need that link. Open LibreEcho in the sidebar, choose Voices, and pick the person for {name}, or mark {name} as a guest."
+    },
+    "plugin_api": {
+      "title": "The {name} plugin needs a newer LibreEcho",
+      "description": "{name} was written for LibreEcho plugin API {needs}, and this LibreEcho has {has}. Update LibreEcho in HACS; until then the plugin stays off."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Voice ID",
-        "description": "Voice ID works out who is speaking to an Echo. Pick the speech-to-text engine and the conversation agent you normally use; LibreEcho adds a \"Voice ID speech-to-text\" engine and a \"Speaker-aware assistant\" agent that pass everything on to them. Then choose those two in your Echos' Assist pipeline, and turn voice ID on in the Voices page.",
+        "description": "Voice ID works out who is speaking to an Echo. Pick the speech-to-text engine and the conversation agent you normally use; LibreEcho adds a \"Voice ID speech-to-text\" engine and a \"Speaker-aware assistant\" agent that pass everything on to them. Then choose those two in your Echos' Assist pipeline, and turn voice ID on in the Voices page. Research and background models are optional: research handles questions that take several steps, background handles work nobody is waiting for (best a cheap or local model). If they are empty, they use the agent above.",
         "data": {
           "stt_entity_id": "Speech-to-text engine",
-          "agent_id": "Conversation agent"
+          "agent_id": "Conversation agent",
+          "research_model": "Research model (conversation agent)",
+          "admin_agent_id": "Agent for administrators (may use the Home Assistant tool set)",
+          "background_model": "Background model (AI Task or conversation entity)",
+          "household_calendars": "Household calendars (events become notifications)",
+          "browser_url": "Browser add-on address (only without Home Assistant OS)",
+          "browser_token": "Browser add-on token"
+        },
+        "data_description": {
+          "admin_agent_id": "Used only when voice ID is sure the speaker is a person linked to an administrator account; the request then runs as that account, so the admin-only \"Home Assistant\" tool set works by voice. Everyone else gets the conversation agent above, which should have Device control only.",
+          "browser_url": "On Home Assistant OS the LibreEcho Browser add-on is found by itself; leave this empty."
         }
       }
     },
@@ -79,6 +102,11 @@
     "sensor": {
       "speaker": {
         "name": "Speaker"
+      }
+    },
+    "number": {
+      "sleep_timer": {
+        "name": "Sleep timer"
       }
     }
   },
@@ -135,6 +163,198 @@
         "device_id": {
           "name": "Echo",
           "description": "An Echo on a call."
+        }
+      }
+    },
+    "say": {
+      "name": "Say",
+      "description": "Speaks a message on voice devices (Echos and other Assist satellites). With no target, on all of them. Skips devices in do not disturb.",
+      "fields": {
+        "message": {
+          "name": "Message",
+          "description": "What to say."
+        },
+        "device_id": {
+          "name": "Devices",
+          "description": "Echos or other voice satellites."
+        },
+        "area_id": {
+          "name": "Areas",
+          "description": "Every voice device in these areas."
+        },
+        "person": {
+          "name": "Person",
+          "description": "The device this person was last heard on."
+        }
+      }
+    },
+    "play_sound": {
+      "name": "Play a sound",
+      "description": "Plays one of the Echo's sounds by name, or any audio URL on a device with a media player.",
+      "fields": {
+        "name": {
+          "name": "Sound name",
+          "description": "An Echo sound, such as chime."
+        },
+        "url": {
+          "name": "URL",
+          "description": "An audio URL."
+        },
+        "device_id": {
+          "name": "Devices",
+          "description": "Echos or other voice satellites."
+        },
+        "area_id": {
+          "name": "Areas",
+          "description": "Every voice device in these areas."
+        },
+        "person": {
+          "name": "Person",
+          "description": "The device this person was last heard on."
+        }
+      }
+    },
+    "glow": {
+      "name": "Glow",
+      "description": "Lights the ring (or a satellite's LED light) in a colour until cleared or for some minutes. Named, so several glows can come and go. Held back in do not disturb.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "1-15 of a-z, 0-9, _ and -."
+        },
+        "colour": {
+          "name": "Colour",
+          "description": "#RRGGBB."
+        },
+        "effect": {
+          "name": "Effect",
+          "description": "breathe or solid."
+        },
+        "brightness": {
+          "name": "Brightness",
+          "description": "1-100."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "0 keeps it until cleared."
+        },
+        "device_id": {
+          "name": "Devices",
+          "description": "Echos or other voice satellites."
+        },
+        "area_id": {
+          "name": "Areas",
+          "description": "Every voice device in these areas."
+        },
+        "person": {
+          "name": "Person",
+          "description": "The device this person was last heard on."
+        }
+      }
+    },
+    "clear_glow": {
+      "name": "Clear glow",
+      "description": "Clears a named glow, or all of them with the name all.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The glow's name, or all."
+        },
+        "device_id": {
+          "name": "Devices",
+          "description": "Echos or other voice satellites."
+        },
+        "area_id": {
+          "name": "Areas",
+          "description": "Every voice device in these areas."
+        },
+        "person": {
+          "name": "Person",
+          "description": "The device this person was last heard on."
+        }
+      }
+    },
+    "sleep_timer": {
+      "name": "Sleep timer",
+      "description": "Fade out and stop what plays after some minutes. On an Echo the fade runs on the Echo and Music Assistant keeps the book's place; elsewhere Home Assistant fades the media player.",
+      "fields": {
+        "device_id": {
+          "name": "Devices",
+          "description": "Echos or other voice satellites."
+        },
+        "area_id": {
+          "name": "Areas",
+          "description": "Every voice device in these areas."
+        },
+        "person": {
+          "name": "Person",
+          "description": "The device this person was last heard on."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "Minutes until playback stops (1-720). Setting it again changes the timer."
+        },
+        "fade_seconds": {
+          "name": "Fade",
+          "description": "Seconds of fading at the end (0-600)."
+        }
+      }
+    },
+    "cancel_sleep_timer": {
+      "name": "Cancel sleep timer",
+      "description": "Stop the sleep timer and put the volume back if it was fading.",
+      "fields": {
+        "device_id": {
+          "name": "Devices",
+          "description": "Echos or other voice satellites."
+        },
+        "area_id": {
+          "name": "Areas",
+          "description": "Every voice device in these areas."
+        },
+        "person": {
+          "name": "Person",
+          "description": "The device this person was last heard on."
+        }
+      }
+    },
+    "notify": {
+      "name": "Notify",
+      "description": "Put a message in the household inbox. A notification glows the rings until someone reads it (a short Action press or \"read my notifications\"); a reminder is said after the next answer to its person (or to anyone of the household).",
+      "fields": {
+        "message": {
+          "name": "Message",
+          "description": "What to say."
+        },
+        "title": {
+          "name": "Title",
+          "description": "Said before the message."
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "notification (glows) or reminder (said after the next answer)."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Only for this person; their reminders wait for voice ID to recognise them. Empty: for the household."
+        },
+        "device_id": {
+          "name": "Devices",
+          "description": "Where a notification glows. Empty: every voice device."
+        },
+        "area_id": {
+          "name": "Areas",
+          "description": "Areas whose voice devices glow."
+        }
+      }
+    },
+    "read_inbox": {
+      "name": "Read inbox",
+      "description": "Read the notifications waiting for a device out loud on it, and clear them.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The voice device to read on."
         }
       }
     }

@@ -22,10 +22,17 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er, selector
+from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 
 from .const import (
+    CONF_ADMIN_AGENT,
     CONF_AGENT,
+    CONF_BACKGROUND_MODEL,
+    CONF_BROWSER_TOKEN,
+    CONF_BROWSER_URL,
+    CONF_HOUSEHOLD_CALENDARS,
     CONF_LOCATION_ENTITY,
+    CONF_RESEARCH_MODEL,
     CONF_STT_ENTITY,
     DOMAIN,
     SUBENTRY_MUSIC_FOLLOW,
@@ -44,6 +51,29 @@ class LibreEchoConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             return self.async_create_entry(title="LibreEcho", data={})
         return self.async_show_form(step_id="user")
+
+    async def async_step_hassio(self, discovery_info: HassioServiceInfo) -> ConfigFlowResult:
+        """The LibreEcho Browser add-on, found before LibreEcho is set up.
+
+        Once LibreEcho is set up, Home Assistant starts no more discovery
+        flows for it; the Browser plugin then asks the Supervisor itself.
+        """
+        from .builtin.browser import discovery_url
+
+        await self.async_set_unique_id(DOMAIN)
+        self._abort_if_unique_id_configured()
+        url, token = discovery_url(discovery_info.config)
+        if not url:
+            return self.async_abort(reason="browser_incomplete")
+        self._browser = {CONF_BROWSER_URL: url, CONF_BROWSER_TOKEN: token}
+        return await self.async_step_hassio_confirm()
+
+    async def async_step_hassio_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(title="LibreEcho", data=self._browser)
+        return self.async_show_form(step_id="hassio_confirm")
 
     @staticmethod
     @callback
@@ -71,7 +101,10 @@ class LibreEchoOptionsFlow(OptionsFlow):
         }
         errors: dict[str, str] = {}
         if user_input is not None:
-            if user_input.get(CONF_STT_ENTITY) in ours or user_input.get(CONF_AGENT) in ours:
+            if any(
+                user_input.get(k) in ours
+                for k in (CONF_STT_ENTITY, CONF_AGENT, CONF_ADMIN_AGENT, CONF_RESEARCH_MODEL, CONF_BACKGROUND_MODEL)
+            ):
                 errors["base"] = "not_ours"
             else:
                 return self.async_create_entry(
@@ -90,6 +123,40 @@ class LibreEchoOptionsFlow(OptionsFlow):
                     CONF_AGENT,
                     description={"suggested_value": options.get(CONF_AGENT)},
                 ): selector.ConversationAgentSelector(),
+                vol.Optional(
+                    CONF_ADMIN_AGENT,
+                    description={"suggested_value": options.get(CONF_ADMIN_AGENT)},
+                ): selector.ConversationAgentSelector(),
+                vol.Optional(
+                    CONF_RESEARCH_MODEL,
+                    description={"suggested_value": options.get(CONF_RESEARCH_MODEL)},
+                ): selector.ConversationAgentSelector(),
+                vol.Optional(
+                    CONF_BACKGROUND_MODEL,
+                    description={"suggested_value": options.get(CONF_BACKGROUND_MODEL)},
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(
+                        domain=["ai_task", "conversation"], exclude_entities=list(ours)
+                    )
+                ),
+                vol.Optional(
+                    CONF_HOUSEHOLD_CALENDARS,
+                    description={"suggested_value": options.get(CONF_HOUSEHOLD_CALENDARS)},
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="calendar", multiple=True)
+                ),
+                vol.Optional(
+                    CONF_BROWSER_URL,
+                    description={"suggested_value": options.get(CONF_BROWSER_URL)},
+                ): selector.TextSelector(
+                    selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
+                ),
+                vol.Optional(
+                    CONF_BROWSER_TOKEN,
+                    description={"suggested_value": options.get(CONF_BROWSER_TOKEN)},
+                ): selector.TextSelector(
+                    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                ),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

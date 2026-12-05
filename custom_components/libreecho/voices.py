@@ -13,19 +13,14 @@ from typing import Any
 from aiohttp import web
 import voluptuous as vol
 
-from homeassistant.components import panel_custom, websocket_api
-from homeassistant.components.frontend import async_remove_panel
+from homeassistant.components import websocket_api
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import HomeAssistant, callback
 import homeassistant.helpers.config_validation as cv
 
-from .const import (
-    DOMAIN,
-    PANEL_COMPONENT,
-    STATIC_URL,
-    VOICES_PANEL_URL_PATH,
-)
+from .const import DOMAIN
+from .people import CONFIDENCES, REPLY_STYLES, People
 from .reminders import JOINERS, MESSAGE_MAX, ReminderStore
 from .speaker.embedder import MODEL_ID
 from .speaker.manager import SpeakerID
@@ -42,7 +37,7 @@ def _speaker(hass: HomeAssistant) -> SpeakerID:
 
 
 async def async_setup_voices(hass: HomeAssistant) -> None:
-    """Register the commands and view once, and add the sidebar page."""
+    """Register the commands and view once (the page is a tab of the LibreEcho entry)."""
     domain_data = hass.data.setdefault(DOMAIN, {})
     if not domain_data.get("voices_static"):
         hass.http.register_view(ClipView())
@@ -56,24 +51,11 @@ async def async_setup_voices(hass: HomeAssistant) -> None:
             ws_person_clips,
             ws_add_reminder,
             ws_delete_reminder,
+            ws_history,
+            ws_clear_history,
         ):
             websocket_api.async_register_command(hass, command)
         domain_data["voices_static"] = True
-    await panel_custom.async_register_panel(
-        hass,
-        frontend_url_path=VOICES_PANEL_URL_PATH,
-        webcomponent_name=PANEL_COMPONENT,
-        sidebar_title="Voices",
-        sidebar_icon="mdi:account-voice",
-        module_url=f"{STATIC_URL}/panel.js",
-        config={"page": f"{STATIC_URL}/voices.html", "title": "Voices"},
-        require_admin=True,
-    )
-
-
-@callback
-def async_unload_voices(hass: HomeAssistant) -> None:
-    async_remove_panel(hass, VOICES_PANEL_URL_PATH, warn_if_unknown=False)
 
 
 class ClipView(HomeAssistantView):
@@ -145,6 +127,9 @@ def ws_state(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
                     "name": p.name,
                     "person_entity_id": p.person_entity_id,
                     "guest": p.guest,
+                    "call_name": p.call_name,
+                    "reply_style": p.reply_style,
+                    "last_heard": _people(hass).last_heard.get(p.id),
                     "clips": counts.get(p.id, 0),
                     "reminders": [
                         {"id": r.id, "text": r.text, "from": r.from_name, "created": r.created}
@@ -213,6 +198,7 @@ def ws_label(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
         connection.send_error(msg["id"], "not_found", "Choose who this is")
         return
     store.label(msg["clip_ids"], person_id)
+    _people(hass).async_people_changed()
     connection.send_result(msg["id"], {"person_id": person_id})
 
 
@@ -224,6 +210,8 @@ def ws_label(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
         vol.Optional("name"): NAME,
         vol.Optional("person_entity_id"): vol.Any(None, cv.entity_domain("person")),
         vol.Optional("guest"): cv.boolean,
+        vol.Optional("call_name"): vol.Any(None, vol.All(str, vol.Strip, vol.Length(max=64))),
+        vol.Optional("reply_style"): vol.In(REPLY_STYLES),
     }
 )
 @callback
@@ -233,8 +221,15 @@ def ws_update_person(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     if msg["person_id"] not in store.data.people:
         connection.send_error(msg["id"], "not_found", "That person was not found")
         return
-    changes = {k: msg[k] for k in ("name", "person_entity_id", "guest") if k in msg}
+    changes = {
+        k: msg[k]
+        for k in ("name", "person_entity_id", "guest", "call_name", "reply_style")
+        if k in msg
+    }
+    if changes.get("call_name") == "":
+        changes["call_name"] = None
     store.update_person(msg["person_id"], **changes)
+    _people(hass).async_people_changed()
     connection.send_result(msg["id"])
 
 
@@ -251,6 +246,8 @@ async def ws_delete_person(hass: HomeAssistant, connection: websocket_api.Active
         return
     await store.async_delete_person(msg["person_id"])
     _reminders(hass).forget_person(msg["person_id"])
+    _people(hass).last_heard.pop(msg["person_id"], None)
+    _people(hass).async_people_changed()
     connection.send_result(msg["id"])
 
 
@@ -315,4 +312,48 @@ def ws_add_reminder(hass: HomeAssistant, connection: websocket_api.ActiveConnect
 def ws_delete_reminder(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
     """Delete a reminder before it is spoken."""
     _reminders(hass).remove([msg["reminder_id"]])
+    connection.send_result(msg["id"])
+
+
+def _people(hass: HomeAssistant) -> People:
+    return hass.data[DOMAIN]["people"]
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "libreecho/history/list",
+        vol.Optional("person_id"): str,
+        vol.Optional("confidence"): vol.In(CONFIDENCES),
+        vol.Optional("limit", default=200): vol.All(int, vol.Range(1, 1000)),
+    }
+)
+@callback
+def ws_history(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Who said what, newest first."""
+    people = _people(hass)
+    rows = [
+        h
+        for h in reversed(people.history)
+        if ("person_id" not in msg or h["person_id"] == msg["person_id"])
+        and ("confidence" not in msg or h["confidence"] == msg["confidence"])
+    ][: msg["limit"]]
+    connection.send_result(
+        msg["id"],
+        {
+            "history": rows,
+            "people": [{"id": p.id, "name": p.name} for p in people.people.values()],
+            "voice_id": people.speaker.enabled,
+        },
+    )
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "libreecho/history/clear"})
+@callback
+def ws_clear_history(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Delete the whole history."""
+    people = _people(hass)
+    people.history.clear()
+    people.save()
     connection.send_result(msg["id"])

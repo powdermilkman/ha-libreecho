@@ -1,4 +1,4 @@
-"""Room EQ: the sidebar page and the websocket commands it uses.
+"""Room EQ: the LibreEcho sidebar entry and the websocket commands Room EQ uses.
 
 The page (frontend/room-eq.html) is the Echo's own room tuning page from
 LibreEcho-UI, served from Home Assistant so that a phone gets a secure
@@ -19,6 +19,7 @@ connection.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +52,29 @@ from .const import (
 from .devices import Echo, async_get_echo, async_get_echoes
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
+
+
+def frontend_version() -> str:
+    """A short hash of the pages, so an update gets fresh URLs.
+
+    Browsers (and Home Assistant's service worker) keep old copies of the
+    panel's files; without a new URL an updated panel can fail to load, which
+    leaves the LibreEcho page blank.
+    """
+    digest = hashlib.sha256()
+    for path in sorted(FRONTEND_DIR.rglob("*")):
+        if path.is_file():
+            digest.update(path.relative_to(FRONTEND_DIR).as_posix().encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:12]
+
+
+def versioned(url: str, hass: HomeAssistant) -> str:
+    """A page under STATIC_URL, served from this version's own address."""
+    base = hass.data.get(DOMAIN, {}).get("static_versioned")
+    if base and url.startswith(f"{STATIC_URL}/"):
+        return base + url[len(STATIC_URL):]
+    return url
 APPLY_SETTLE_SECONDS = 3.0
 
 FILTER_SCHEMA = vol.Schema(
@@ -94,27 +118,58 @@ def list_to_filters(text: str) -> list[dict[str, float]]:
 
 
 async def async_setup_room_eq(hass: HomeAssistant) -> None:
-    """Serve the page, add it to the sidebar, register the commands."""
+    """Serve the pages, add the LibreEcho sidebar entry, register the commands."""
     domain_data = hass.data.setdefault(DOMAIN, {})
     if not domain_data.get("room_eq_static"):
         # Static paths cannot be removed, so they are registered once.
+        version = await hass.async_add_executor_job(frontend_version)
+        versioned_url = f"{STATIC_URL}_v/{version}"
         await hass.http.async_register_static_paths(
-            [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False)]
+            [
+                StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False),
+                # The same files at an address that changes with them; these
+                # may be cached for good.
+                StaticPathConfig(versioned_url, str(FRONTEND_DIR), cache_headers=True),
+            ]
         )
+        domain_data["static_versioned"] = versioned_url
         websocket_api.async_register_command(hass, ws_devices)
         websocket_api.async_register_command(hass, ws_state)
         websocket_api.async_register_command(hass, ws_sweep)
         websocket_api.async_register_command(hass, ws_apply)
         websocket_api.async_register_command(hass, ws_ident)
         domain_data["room_eq_static"] = True
+    await async_register_sidebar(hass)
+
+
+CORE_PAGES = [
+    {"id": "room-eq", "title": "Room EQ", "page": f"{STATIC_URL}/room-eq.html"},
+    {"id": "voices", "title": "Voices", "page": f"{STATIC_URL}/voices.html"},
+    {"id": "history", "title": "History", "page": f"{STATIC_URL}/history.html"},
+]
+PLUGINS_PAGE = {"id": "plugins", "title": "Plugins", "page": f"{STATIC_URL}/plugins.html"}
+
+
+async def async_register_sidebar(hass: HomeAssistant) -> None:
+    """The one LibreEcho sidebar entry: core tabs, plugins' tabs, then Plugins.
+
+    Registered again whenever plugins change, since a panel's tabs are fixed
+    when it is registered.
+    """
+    host = hass.data.get(DOMAIN, {}).get("plugins")
+    pages = [
+        {**page, "page": versioned(page["page"], hass)}
+        for page in (*CORE_PAGES, *(host.tabs() if host else []), PLUGINS_PAGE)
+    ]
+    async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL_PATH,
         webcomponent_name=PANEL_COMPONENT,
-        sidebar_title="Room EQ",
-        sidebar_icon="mdi:tune-vertical",
-        module_url=f"{STATIC_URL}/panel.js",
-        config={"page": f"{STATIC_URL}/room-eq.html"},
+        sidebar_title="LibreEcho",
+        sidebar_icon="mdi:speaker-wireless",
+        module_url=versioned(f"{STATIC_URL}/panel.js", hass),
+        config={"title": "LibreEcho", "pages": pages},
         require_admin=True,
     )
 
