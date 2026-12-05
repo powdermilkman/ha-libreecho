@@ -77,7 +77,8 @@
           "stt_entity_id": "Speech-to-text engine",
           "agent_id": "Conversation agent",
           "research_model": "Research model (conversation agent)",
-          "background_model": "Background model (AI Task or conversation entity)"
+          "background_model": "Background model (AI Task or conversation entity)",
+          "household_calendars": "Household calendars (events become notifications)"
         }
       }
     },
@@ -302,6 +303,46 @@
         "person": {
           "name": "Person",
           "description": "The device this person was last heard on."
+        }
+      }
+    },
+    "notify": {
+      "name": "Notify",
+      "description": "Put a message in the household inbox. A notification glows the rings until someone reads it (a short Action press or \"read my notifications\"); a reminder is said after the next answer to its person (or to anyone of the household).",
+      "fields": {
+        "message": {
+          "name": "Message",
+          "description": "What to say."
+        },
+        "title": {
+          "name": "Title",
+          "description": "Said before the message."
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "notification (glows) or reminder (said after the next answer)."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Only for this person; their reminders wait for voice ID to recognise them. Empty: for the household."
+        },
+        "device_id": {
+          "name": "Devices",
+          "description": "Where a notification glows. Empty: every voice device."
+        },
+        "area_id": {
+          "name": "Areas",
+          "description": "Areas whose voice devices glow."
+        }
+      }
+    },
+    "read_inbox": {
+      "name": "Read inbox",
+      "description": "Read the notifications waiting for a device out loud on it, and clear them.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The voice device to read on."
         }
       }
     }

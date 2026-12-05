@@ -164,3 +164,39 @@ cancel_sleep_timer:
       selector:
         entity:
           domain: person
+notify:
+  fields:
+    message:
+      required: true
+      example: The washing is done
+      selector:
+        text:
+    title:
+      example: Laundry
+      selector:
+        text:
+    kind:
+      default: notification
+      selector:
+        select:
+          options:
+            - notification
+            - reminder
+    person:
+      selector:
+        entity:
+          domain: person
+    device_id:
+      selector:
+        device:
+          multiple: true
+    area_id:
+      selector:
+        area:
+          multiple: true
+read_inbox:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:

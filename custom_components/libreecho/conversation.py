@@ -22,8 +22,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import CONF_AGENT, DOMAIN
-from .reminders import async_deliver
 from .people import People, Turn
+from .reminders import async_deliver
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -97,11 +97,13 @@ class SpeakerAwareAgent(conversation.ConversationEntity):
             satellite_id=user_input.satellite_id,
             extra_system_prompt=combine_prompts(line, user_input.extra_system_prompt),
         )
-        # Waiting reminders only go to someone voice ID is sure of.
-        if turn.personal:
+        # A person's reminders only go to someone voice ID is sure of; general
+        # ones to anyone of the household (known or probably), never guests.
+        if turn.household:
             try:
                 await async_deliver(
-                    self.hass, self.entity_id, turn.person, user_input.device_id, reply
+                    self.hass, self.entity_id, turn.person, user_input.device_id, reply,
+                    personal=turn.personal,
                 )
             except Exception:
                 _LOGGER.exception("A reminder could not be added to the reply")

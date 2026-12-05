@@ -71,3 +71,5 @@ DND_OBJECT_ID: Final = "do_not_disturb"
 # Model roles (models.py): research and background work.
 CONF_RESEARCH_MODEL: Final = "research_model"
 CONF_BACKGROUND_MODEL: Final = "background_model"
+# Calendars whose events become household notifications (the calendar plugin).
+CONF_HOUSEHOLD_CALENDARS: Final = "household_calendars"

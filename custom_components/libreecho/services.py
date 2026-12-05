@@ -13,11 +13,15 @@ from __future__ import annotations
 
 from typing import Any
 
-import voluptuous as vol
-
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
-from homeassistant.exceptions import ServiceValidationError
 import homeassistant.helpers.config_validation as cv
+import voluptuous as vol
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+)
+from homeassistant.exceptions import ServiceValidationError
 
 from .adapters import COLOUR_RE, GLOW_EFFECTS, NAME_RE, DeviceAdapter, async_resolve
 from .const import DOMAIN
@@ -28,6 +32,8 @@ SERVICE_GLOW = "glow"
 SERVICE_CLEAR_GLOW = "clear_glow"
 SERVICE_SLEEP_TIMER = "sleep_timer"
 SERVICE_CANCEL_SLEEP_TIMER = "cancel_sleep_timer"
+SERVICE_NOTIFY = "notify"
+SERVICE_READ_INBOX = "read_inbox"
 SERVICES = (
     SERVICE_SAY,
     SERVICE_PLAY_SOUND,
@@ -35,6 +41,8 @@ SERVICES = (
     SERVICE_CLEAR_GLOW,
     SERVICE_SLEEP_TIMER,
     SERVICE_CANCEL_SLEEP_TIMER,
+    SERVICE_NOTIFY,
+    SERVICE_READ_INBOX,
 )
 
 TARGET = {
@@ -65,6 +73,15 @@ SLEEP_SCHEMA = vol.Schema(
     }
 )
 CANCEL_SLEEP_SCHEMA = vol.Schema(TARGET)
+NOTIFY_SCHEMA = vol.Schema(
+    {
+        **TARGET,
+        vol.Required("message"): vol.All(cv.string, vol.Length(min=1, max=300)),
+        vol.Optional("title"): vol.All(cv.string, vol.Length(max=60)),
+        vol.Optional("kind", default="notification"): vol.In(["notification", "reminder"]),
+    }
+)
+READ_INBOX_SCHEMA = vol.Schema({vol.Required("device_id"): cv.string})
 
 
 def _targets(hass: HomeAssistant, data: dict[str, Any]) -> list[DeviceAdapter]:
@@ -86,6 +103,18 @@ def _targets(hass: HomeAssistant, data: dict[str, Any]) -> list[DeviceAdapter]:
         )
     except Exception as err:
         raise ServiceValidationError(str(err)) from err
+
+
+def _person_id(hass: HomeAssistant, who: str | None) -> str | None:
+    if not who:
+        return None
+    people = hass.data[DOMAIN]["people"]
+    person = next(
+        (p for p in people.people.values() if p.person_entity_id == who), None
+    ) or people.find(who)
+    if person is None or person.guest:
+        raise ServiceValidationError(f"LibreEcho doesn't know {who}")
+    return person.id
 
 
 def _api(hass: HomeAssistant):
@@ -127,6 +156,26 @@ def async_setup_services(hass: HomeAssistant) -> None:
         done = await _api(hass).async_cancel_sleep_timer(_targets(hass, call.data))
         return {"device_ids": done}
 
+    async def notify(call: ServiceCall) -> ServiceResponse:
+        """Into the inbox: a notification (glows) or a reminder (said after the next answer)."""
+        d = call.data
+        person_id = _person_id(hass, d.get("person"))
+        device_ids: list[str] = []
+        if d.get("device_id") or d.get("area_id"):
+            device_ids = [a.device_id for a in _targets(hass, {k: v for k, v in d.items() if k != "person"})]
+        elif person_id and d["kind"] == "notification":
+            nearest = hass.data[DOMAIN]["people"].nearest_device(person_id)
+            device_ids = [nearest] if nearest else []
+        item = hass.data[DOMAIN]["inbox"].notify(
+            d["message"], title=d.get("title"), person_id=person_id,
+            device_ids=device_ids, kind=d["kind"],
+        )
+        return {"id": item.id}
+
+    async def read_inbox(call: ServiceCall) -> ServiceResponse:
+        text = await hass.data[DOMAIN]["inbox"].async_read(call.data["device_id"])
+        return {"speech": text}
+
     for name, handler, schema in (
         (SERVICE_SAY, say, SAY_SCHEMA),
         (SERVICE_PLAY_SOUND, play_sound, SOUND_SCHEMA),
@@ -134,6 +183,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
         (SERVICE_CLEAR_GLOW, clear_glow, CLEAR_SCHEMA),
         (SERVICE_SLEEP_TIMER, sleep_timer, SLEEP_SCHEMA),
         (SERVICE_CANCEL_SLEEP_TIMER, cancel_sleep_timer, CANCEL_SLEEP_SCHEMA),
+        (SERVICE_NOTIFY, notify, NOTIFY_SCHEMA),
+        (SERVICE_READ_INBOX, read_inbox, READ_INBOX_SCHEMA),
     ):
         hass.services.async_register(
             DOMAIN, name, handler, schema=schema, supports_response=SupportsResponse.OPTIONAL

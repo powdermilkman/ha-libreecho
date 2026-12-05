@@ -163,6 +163,26 @@ account, so progress is read from and saved to it. Then set each person's **Musi
 user** on the Plugins tab (or leave it empty if the username is their first name). Unknown
 voices and guests use the default account.
 
+## Inbox and calendars
+
+One household inbox holds **reminders** (said after the next answer to their person, once voice
+ID is sure it's them, or for a general reminder to anyone of the household it knows) and
+**notifications** (the rings glow amber until someone reads them).
+
+- Add items with `libreecho.notify` (`message`, `title`, `kind`, `person`, `device_id`/`area_id`
+  for where it glows), or `notify.send_message` to `notify.libreecho` for a household
+  notification.
+- Read them with a short press of an Echo's Action button while it glows (a long press still
+  listens; needs LibreEcho-UI with the `set_inbox` action), by asking "read my notifications" on
+  any voice device, or with `libreecho.read_inbox`. They're read oldest first, with a count, and
+  cleared everywhere.
+- Do not disturb holds the glow, not the queue. A person's reminder that waits more than 3
+  hours escalates to a glow.
+- **Calendar** (built-in plugin): on the Plugins tab, give a person their own calendar and choose
+  whether its events become reminders or notifications. Under Configure, household calendars
+  become notifications on every voice device, or in the area an event's location names. Timed
+  events arrive at their start; all-day events are left out.
+
 ## Reminders
 
 Ask the assistant to "remind Sam to call Mum" or "tell Sam dinner is at seven". The

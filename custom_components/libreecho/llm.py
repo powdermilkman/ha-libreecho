@@ -19,6 +19,7 @@ INTENTS = {
     "LibreEchoIAm": "Say who is speaking",
     "LibreEchoSleepTimer": "Set a sleep timer",
     "LibreEchoSleepTimerCancel": "Cancel the sleep timer",
+    "LibreEchoReadInbox": "Read the notifications",
 }
 
 

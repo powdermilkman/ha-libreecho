@@ -26,8 +26,9 @@ from homeassistant.helpers import entity_registry as er, selector
 from .const import (
     CONF_AGENT,
     CONF_BACKGROUND_MODEL,
-    CONF_RESEARCH_MODEL,
+    CONF_HOUSEHOLD_CALENDARS,
     CONF_LOCATION_ENTITY,
+    CONF_RESEARCH_MODEL,
     CONF_STT_ENTITY,
     DOMAIN,
     SUBENTRY_MUSIC_FOLLOW,
@@ -106,6 +107,12 @@ class LibreEchoOptionsFlow(OptionsFlow):
                     selector.EntitySelectorConfig(
                         domain=["ai_task", "conversation"], exclude_entities=list(ours)
                     )
+                ),
+                vol.Optional(
+                    CONF_HOUSEHOLD_CALENDARS,
+                    description={"suggested_value": options.get(CONF_HOUSEHOLD_CALENDARS)},
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="calendar", multiple=True)
                 ),
             }
         )

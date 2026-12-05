@@ -1,10 +1,16 @@
-"""Reminders by person.
+"""Reminders by person, and the household inbox they live in.
 
 "Remind Sam to take the bins out" is kept here until an Echo next recognises
 Sam's voice. Then the Speaker-aware assistant adds it to the end of the answer
 to whatever Sam asked: "...it's 18 degrees. Also, Austin asked me to remind you
 to take the bins out." A reminder is only ever spoken to the person it is for,
 never on a guest's or an unrecognised turn, and it waits as long as it takes.
+
+The same store is the inbox (inbox.py): each item is a *reminder* (said after
+the next answer to its person, or for a general reminder to whoever of the
+household speaks next) or a *notification* (the ring glows; an Action press or
+"read my notifications" reads it). Items come from voice, calendars and
+automations (``libreecho.notify``).
 
 Reminders are left through the ``LibreEchoRemindPerson`` intent. Home
 Assistant offers registered intents to LLM conversation agents as tools, so an
@@ -14,19 +20,19 @@ deletes them.
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
-from dataclasses import asdict, dataclass, field
 import logging
 import time
-from typing import Any
 import uuid
+from collections.abc import AsyncGenerator
+from dataclasses import asdict, dataclass, field
+from typing import Any
 
 import voluptuous as vol
-
 from homeassistant.components.conversation import ConversationResult
 from homeassistant.components.conversation.chat_log import current_chat_log
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv, intent
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import intent
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -47,15 +53,33 @@ FROM_SECONDS = 120
 JOINERS = ("to ", "that ", "about ", "of ", "not to ", "when ", "if ")
 
 
+REMINDER = "reminder"
+NOTIFICATION = "notification"
+KINDS = (REMINDER, NOTIFICATION)
+
+
 @dataclass
 class Reminder:
-    """One reminder waiting for its person."""
+    """One inbox item: a reminder for a person (or anyone), or a notification."""
 
     id: str
-    person_id: str
+    person_id: str | None
     text: str
     from_name: str | None = None
     created: str = field(default_factory=lambda: dt_util.utcnow().isoformat())
+    kind: str = REMINDER
+    source: str = "voice"
+    title: str | None = None
+    # Where a notification glows; empty means every voice device.
+    device_ids: list[str] = field(default_factory=list)
+    # A person's reminder nobody passed on in time also glows, like a notification.
+    escalated: bool = False
+    # Calendar event key, so an event becomes one item however often it is seen.
+    key: str | None = None
+
+    @property
+    def glows(self) -> bool:
+        return self.kind == NOTIFICATION or self.escalated
 
 
 class ReminderStore:
@@ -65,10 +89,16 @@ class ReminderStore:
         self.hass = hass
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self.items: dict[str, Reminder] = {}
+        # Called after any add or remove (the inbox's glow).
+        self.listeners: list = []
 
     async def async_load(self) -> None:
         raw = await self._store.async_load() or {}
-        self.items = {r["id"]: Reminder(**r) for r in raw.get("reminders", [])}
+        known = set(Reminder.__dataclass_fields__)
+        self.items = {
+            r["id"]: Reminder(**{k: v for k, v in r.items() if k in known})
+            for r in raw.get("reminders", [])
+        }
 
     def _raw(self) -> dict[str, Any]:
         return {"reminders": [asdict(r) for r in self.items.values()]}
@@ -79,15 +109,54 @@ class ReminderStore:
     async def async_flush(self) -> None:
         await self._store.async_save(self._raw())
 
-    def add(self, person_id: str, text: str, from_name: str | None = None) -> Reminder:
-        reminder = Reminder(uuid.uuid4().hex, person_id, clean_text(text), from_name)
+    def add(
+        self,
+        person_id: str | None,
+        text: str,
+        from_name: str | None = None,
+        *,
+        kind: str = REMINDER,
+        source: str = "voice",
+        title: str | None = None,
+        device_ids: list[str] | None = None,
+        key: str | None = None,
+    ) -> Reminder:
+        if key is not None and (old := self.by_key(key)) is not None:
+            return old
+        reminder = Reminder(
+            uuid.uuid4().hex, person_id, clean_text(text), from_name,
+            kind=kind, source=source, title=title, device_ids=list(device_ids or []), key=key,
+        )
         self.items[reminder.id] = reminder
         self.save()
+        for listener in list(self.listeners):
+            listener()
         return reminder
 
+    def by_key(self, key: str) -> Reminder | None:
+        return next((r for r in self.items.values() if r.key == key), None)
+
     def pending_for(self, person_id: str) -> list[Reminder]:
+        """This person's own reminders, oldest first."""
         return sorted(
-            (r for r in self.items.values() if r.person_id == person_id),
+            (r for r in self.items.values() if r.person_id == person_id and r.kind == REMINDER),
+            key=lambda r: r.created,
+        )
+
+    def general(self) -> list[Reminder]:
+        """Reminders for whoever of the household speaks next."""
+        return sorted(
+            (r for r in self.items.values() if r.person_id is None and r.kind == REMINDER),
+            key=lambda r: r.created,
+        )
+
+    def glowing_for(self, device_id: str) -> list[Reminder]:
+        """Notifications (and escalated reminders) that glow on this device, oldest first."""
+        return sorted(
+            (
+                r for r in self.items.values()
+                if r.glows and (not r.device_ids or device_id in r.device_ids)
+            ),
             key=lambda r: r.created,
         )
 
@@ -95,6 +164,8 @@ class ReminderStore:
         for reminder_id in ids:
             self.items.pop(reminder_id, None)
         self.save()
+        for listener in list(self.listeners):
+            listener()
 
     def forget_person(self, person_id: str) -> None:
         self.remove([r.id for r in self.items.values() if r.person_id == person_id])
@@ -118,6 +189,10 @@ def reminder_speech(reminders: list[Reminder]) -> str:
     """What is added after the answer, e.g. "Also, Austin asked me to remind you to call Mum."."""
     parts = []
     for reminder in reminders:
+        if reminder.from_name is None and reminder.source != "voice":
+            # A calendar event or an automation: say it as it is.
+            parts.append(f"a reminder: {reminder.text}.")
+            continue
         who = reminder.from_name or "someone"
         parts.append(f"{who} asked me to remind you{_clause(reminder.text)}.")
     if len(parts) == 1:
@@ -206,8 +281,13 @@ async def async_deliver(
     person: Person | None,
     device_id: str | None,
     result: ConversationResult,
+    *,
+    personal: bool = True,
 ) -> None:
-    """Add this person's reminders to the end of the reply, then forget them.
+    """Add this person's reminders, and general ones, to the end of the reply, then forget them.
+
+    ``personal`` is whether the person's own reminders may be given (voice ID
+    is sure); general reminders go to anyone of the household.
 
     The reply speech is extended for a pipeline that speaks the final text. A
     pipeline whose TTS already started streaming the agent's text gets the
@@ -219,7 +299,7 @@ async def async_deliver(
         return
     if result.response.response_type == intent.IntentResponseType.ERROR:
         return
-    pending = reminders.pending_for(person.id)
+    pending = (reminders.pending_for(person.id) if personal else []) + reminders.general()
     if not pending:
         return
     text = reminder_speech(pending)

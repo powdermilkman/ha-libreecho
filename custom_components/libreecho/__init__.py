@@ -22,6 +22,8 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from .builtin import builtin_plugins
 from .const import DOMAIN
+from .inbox import Inbox
+from .inbox_intents import INTENT_READ_INBOX, ReadInboxIntent
 from .intercom import async_setup_intercom, async_unload_intercom
 from .music_follow import MusicFollow
 from .people import People
@@ -44,7 +46,14 @@ from .speaker.manager import SpeakerID
 from .speaker.store import SpeakerStore
 from .voices import async_setup_voices
 
-PLATFORMS = [Platform.CONVERSATION, Platform.NUMBER, Platform.SENSOR, Platform.STT, Platform.SWITCH]
+PLATFORMS = [
+    Platform.CONVERSATION,
+    Platform.NOTIFY,
+    Platform.NUMBER,
+    Platform.SENSOR,
+    Platform.STT,
+    Platform.SWITCH,
+]
 CLEAN_INTERVAL = timedelta(hours=1)
 
 type LibreEchoConfigEntry = ConfigEntry[RoomSync]
@@ -80,6 +89,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
     hass.data[DOMAIN]["sleep"] = SleepTimers(hass)
     intent.async_register(hass, SleepTimerIntent())
     intent.async_register(hass, SleepTimerCancelIntent())
+    inbox = Inbox(hass, reminders)
+    hass.data[DOMAIN]["inbox"] = inbox
+    intent.async_register(hass, ReadInboxIntent())
 
     async def clean(_now) -> None:
         await store.async_clean()
@@ -105,6 +117,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
     for plugin in builtin_plugins():
         await host.async_add(plugin)
     await host.async_discover()
+    inbox.async_start()
 
     async def plugins_changed() -> None:
         if hass.data.get(DOMAIN, {}).get("plugins") is host:
@@ -138,6 +151,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -
     intent.async_remove(hass, INTENT_I_AM)
     intent.async_remove(hass, INTENT_SLEEP)
     intent.async_remove(hass, INTENT_SLEEP_CANCEL)
+    intent.async_remove(hass, INTENT_READ_INBOX)
+    hass.data[DOMAIN].pop("inbox").async_stop()
     await hass.data[DOMAIN].pop("sleep").async_stop()
     reminders: ReminderStore = hass.data[DOMAIN].pop("reminders")
     await reminders.async_flush()

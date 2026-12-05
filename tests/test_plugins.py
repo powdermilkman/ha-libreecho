@@ -185,7 +185,7 @@ async def test_plugins_are_found_as_integration_platforms(hass, household):
     platform.async_get_plugin = async_get_plugin
     await host(hass).async_add_platform("my_plugin", platform)
     await host(hass).async_add_platform("my_plugin", platform)  # once only
-    assert host(hass).running == {"audiobooks", "fake"}  # audiobooks is built in
+    assert host(hass).running == {"audiobooks", "calendar", "fake"}  # two are built in
 
 
 # -- device adapters and the actions ---------------------------------------

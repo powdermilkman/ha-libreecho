@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from .audiobooks import AudiobooksPlugin
+from .calendar import CalendarPlugin
 
 
 def builtin_plugins() -> list:
-    return [AudiobooksPlugin()]
+    return [AudiobooksPlugin(), CalendarPlugin()]
