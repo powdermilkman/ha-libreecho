@@ -14,16 +14,17 @@ default account.
 
 from __future__ import annotations
 
+import asyncio
 import logging
-import re
 from typing import Any
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import STATE_BUFFERING, STATE_PLAYING, STATE_UNAVAILABLE
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 
+from ..media import ma_player_for
 from ..plugins import LibreEchoPlugin, PersonField, PluginTool
 
 _LOGGER = logging.getLogger(__name__)
@@ -32,8 +33,28 @@ MA = "music_assistant"
 FIELD_USER = "ma_user"
 
 
-def _squash(text: str | None) -> str:
-    return re.sub(r"[^a-z0-9]", "", (text or "").casefold())
+START_TIMEOUT = 10.0  # seconds for the player to report playing
+
+
+async def _started(hass, player: str, since) -> bool:
+    """Wait for the player to report playing, updated after ``since``.
+
+    A player left idle, or one still playing the old book untouched, means
+    Music Assistant took the request but nothing started.
+    """
+    loop = asyncio.get_running_loop()
+    end = loop.time() + START_TIMEOUT
+    while True:
+        state = hass.states.get(player)
+        if (
+            state is not None
+            and state.state in (STATE_PLAYING, STATE_BUFFERING)
+            and state.last_updated >= since
+        ):
+            return True
+        if loop.time() >= end:
+            return False
+        await asyncio.sleep(0.25)
 
 
 class AudiobooksPlugin(LibreEchoPlugin):
@@ -54,39 +75,8 @@ class AudiobooksPlugin(LibreEchoPlugin):
         return None
 
     def player_for(self, device_id: str | None) -> str | None:
-        """The Music Assistant player that is this voice device.
-
-        The same device, else a player whose MA id holds the device's MAC
-        (Voice PE), else one whose name matches the device's ignoring spaces
-        and case ("bedroom echo" is "bedroomEcho"), else the only one in its area.
-        """
-        hass = self.api.hass
-        if not device_id or (device := dr.async_get(hass).async_get(device_id)) is None:
-            return None
-        ents = er.async_get(hass)
-        devs = dr.async_get(hass)
-        players = [e for e in ents.entities.values() if e.platform == MA and e.domain == "media_player"]
-        for entity in players:
-            if entity.device_id == device_id:
-                return entity.entity_id
-        macs = {_squash(v) for k, v in device.connections if k == dr.CONNECTION_NETWORK_MAC}
-        names = {_squash(device.name_by_user), _squash(device.name)} - {""}
-        by_name, in_area = None, []
-        for entity in players:
-            ma_device = devs.async_get(entity.device_id) if entity.device_id else None
-            if ma_device is None:
-                continue
-            ids = {_squash(v) for k, v in ma_device.identifiers if k == MA}
-            if macs and any(mac in i for mac in macs for i in ids):
-                return entity.entity_id
-            if names & {_squash(ma_device.name_by_user), _squash(ma_device.name)}:
-                by_name = by_name or entity.entity_id
-            area = entity.area_id or ma_device.area_id
-            if device.area_id and area == device.area_id:
-                in_area.append(entity.entity_id)
-        if by_name:
-            return by_name
-        return in_area[0] if len(in_area) == 1 else None
+        """The Music Assistant player that is this voice device (see media.py)."""
+        return ma_player_for(self.api.hass, device_id)
 
     async def user_for(self, turn) -> tuple[str | None, str | None]:
         """(Music Assistant username or None for the default account, the person's name)."""
@@ -152,6 +142,9 @@ class PlayAudiobook(PluginTool):
         player = plugin.player_for(llm_context.device_id)
         if player is None:
             return {"error": "No Music Assistant player matches this device."}
+        state = plugin.api.hass.states.get(player)
+        if state is None or state.state == STATE_UNAVAILABLE:
+            return {"error": f"This device's Music Assistant player ({player}) is unavailable."}
         user, who = await plugin.user_for(turn)
         title = (args.get("title") or "").strip()
         try:
@@ -173,9 +166,17 @@ class PlayAudiobook(PluginTool):
             data = {"entity_id": player, "media_id": book["uri"], "media_type": "audiobook"}
             if user:
                 data["username"] = user
+            since = dt_util.utcnow()
             await plugin.api.hass.services.async_call(MA, "play_media", data, blocking=True)
         except HomeAssistantError as err:
             return {"error": str(err)}
+        if not await _started(plugin.api.hass, player, since):
+            return {
+                "error": (
+                    f"Music Assistant took the request but {player} did not start playing "
+                    f"{book.get('name')}. Tell the person it didn't play."
+                )
+            }
         result: dict[str, Any] = {"playing": book.get("name"), "player": player}
         if who and not user:
             result["note"] = (
