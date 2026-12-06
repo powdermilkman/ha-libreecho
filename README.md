@@ -144,7 +144,8 @@ number: set the minutes to start or change it, 0 to cancel; it shows the minutes
 
 **Model roles** (Configure): voice requests use the agent above; *research* and
 *background* can each be a different conversation agent or AI Task entity (for example a
-local Ollama model for background work). Empty roles fall back to the voice agent.
+local Ollama model for background work). Empty roles fall back to the voice agent. The voice agent hands hard questions to
+the research model (see Expert below).
 *vision* (for camera snapshots) must be an AI Task entity whose model can see images; when it
 is empty it uses research, background or voice only if that one is such an entity.
 
@@ -204,6 +205,23 @@ exposed cameras are used; until then any camera can be. "All" looks at up to fou
 area. Snapshots go only to that model: Home Assistant writes each to a temporary file for the
 one request and deletes it straight after, and LibreEcho stores nothing. Guests can't use it.
 It is an Assist tool, so it works from any voice device and conversation agent.
+
+## Expert (built-in plugin)
+
+The voice model is picked for speed, so it can hand a question that needs real thinking
+(working something out step by step, sums, planning, comparing options, tricky explanations,
+advice) to the **research model** with the `ask` tool, then says the answer in its own words.
+"Should I overpay the mortgage or put it in savings?" goes to the stronger model;
+"turn on the kitchen light" never does.
+
+- The request waits up to 20 seconds. A slower answer carries on in the background and
+  waits on that device as a notification (the ring glows; the Action button or "read my
+  messages" reads it). That part is for the household only: anyone else is told it took
+  too long.
+- Offered only while the research model is set to something other than the voice agent.
+  The expert runs as no one, so it can't change anything in the home, and it can't hand
+  the question on to itself. Turn it off on the **Plugins** tab.
+- It is an Assist tool, so it works from any voice device and conversation agent.
 
 ## Browser (built-in plugin)
 

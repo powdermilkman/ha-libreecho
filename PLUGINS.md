@@ -1,7 +1,7 @@
 # Writing a LibreEcho plugin
 
 Plugin API version 1, **experimental**: things may still change until LibreEcho's own
-built-in plugins (audiobooks, calendar, cameras, memory, browser) have used it for a while.
+built-in plugins (audiobooks, calendar, cameras, expert, memory, browser) have used it for a while.
 
 A plugin is an ordinary Home Assistant custom integration that depends on `libreecho`
 and has a `libreecho.py` file. Install it through HACS like any integration; give it its
