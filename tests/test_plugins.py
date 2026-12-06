@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 import voluptuous as vol
@@ -307,7 +308,7 @@ async def test_model_roles_fall_back_and_answer(hass, household):
     assert answer == {"echo": "pick memories", "task": "LibreEcho"}
 
 
-async def test_plugin_tools_return_tool_results(hass, household, caplog):
+async def test_plugin_tools_return_tool_results(hass, household):
     """Home Assistant gets ToolResults, so it logs no deprecation, and dict
     errors are marked as failed calls."""
     class FailTool(PluginTool):
@@ -333,8 +334,9 @@ async def test_plugin_tools_return_tool_results(hass, household, caplog):
             assistant="conversation", device_id=household.echo.device_id,
         ),
     )
-    ok = await api.async_call_tool(llm.ToolInput(tool_name="libreecho__failing_who", tool_args={}))
-    failed = await api.async_call_tool(llm.ToolInput(tool_name="libreecho__failing_fail", tool_args={}))
+    with patch("homeassistant.helpers.frame.report_usage") as report:
+        ok = await api.async_call_tool(llm.ToolInput(tool_name="libreecho__failing_who", tool_args={}))
+        failed = await api.async_call_tool(llm.ToolInput(tool_name="libreecho__failing_fail", tool_args={}))
     assert ok == llm.ToolResult(data={"person": None, "args": {}})
     assert failed == llm.ToolResult(data={"error": "Nope."}, error=True)
-    assert "ToolResult instead" not in caplog.text
+    report.assert_not_called()
