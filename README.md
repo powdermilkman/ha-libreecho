@@ -145,6 +145,8 @@ number: set the minutes to start or change it, 0 to cancel; it shows the minutes
 **Model roles** (Configure): voice requests use the agent above; *research* and
 *background* can each be a different conversation agent or AI Task entity (for example a
 local Ollama model for background work). Empty roles fall back to the voice agent.
+*vision* (for camera snapshots) must be an AI Task entity whose model can see images; when it
+is empty it uses research, background or voice only if that one is such an entity.
 
 **No code**: a script exposed to Assist is already a tool. The blueprint in
 `blueprints/script/libreecho/person_tool.yaml` adds a `person` field the assistant fills in
@@ -191,6 +193,17 @@ household requests and saves them straight away. Memories can be about a person,
 household can see them; guests and unknown voices get none. Short-lived facts expire on their
 own. While there are few memories, the assistant gets all of them. When there are many, it gets
 the ones closest to the request. See, add and delete them on the **Memories** tab.
+
+## Cameras (built-in plugin)
+
+"What's on the driveway camera?", "is anyone in the back garden?" or "check all the cameras"
+takes a snapshot and has the **Vision model** (Configure: an AI Task entity whose model takes
+images, such as Claude, Gemini or GPT) describe it in a sentence or two, which the assistant
+says. Cameras are found by name, alias or area. Once any camera is exposed to Assist, only
+exposed cameras are used; until then any camera can be. "All" looks at up to four, one per
+area. Snapshots go only to that model: Home Assistant writes each to a temporary file for the
+one request and deletes it straight after, and LibreEcho stores nothing. Guests can't use it.
+It is an Assist tool, so it works from any voice device and conversation agent.
 
 ## Browser (built-in plugin)
 

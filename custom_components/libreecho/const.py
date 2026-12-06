@@ -76,6 +76,8 @@ DND_OBJECT_ID: Final = "do_not_disturb"
 CONF_RESEARCH_MODEL: Final = "research_model"
 CONF_ADMIN_AGENT: Final = "admin_agent_id"
 CONF_BACKGROUND_MODEL: Final = "background_model"
+# An AI Task entity that can see pictures (camera snapshots).
+CONF_VISION_MODEL: Final = "vision_model"
 # Calendars whose events become household notifications (the calendar plugin).
 CONF_HOUSEHOLD_CALENDARS: Final = "household_calendars"
 # The LibreEcho Browser add-on's API (builtin/browser.py): found through

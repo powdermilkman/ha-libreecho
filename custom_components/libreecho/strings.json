@@ -84,12 +84,14 @@
           "research_model": "Research model (conversation agent)",
           "admin_agent_id": "Agent for administrators (may use the Home Assistant tool set)",
           "background_model": "Background model (AI Task or conversation entity)",
+          "vision_model": "Vision model (AI Task entity that can see pictures)",
           "household_calendars": "Household calendars (events become notifications)",
           "browser_url": "Browser add-on address (only without Home Assistant OS)",
           "browser_token": "Browser add-on token"
         },
         "data_description": {
           "admin_agent_id": "Used only when voice ID is sure the speaker is a person linked to an administrator account; the request then runs as that account, so the admin-only \"Home Assistant\" tool set works by voice. Everyone else gets the conversation agent above, which should have Device control only.",
+          "vision_model": "Describes camera snapshots when someone asks what a camera sees. Pick an AI Task entity whose model takes images (for example Claude, Gemini or GPT). Snapshots go only to this model and are deleted straight after.",
           "browser_url": "On Home Assistant OS the LibreEcho Browser add-on is found by itself; leave this empty."
         }
       }

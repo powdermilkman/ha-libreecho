@@ -1,7 +1,7 @@
 # Writing a LibreEcho plugin
 
 Plugin API version 1, **experimental**: things may still change until LibreEcho's own
-built-in plugins (audiobooks, calendar, memory, browser) have used it for a while.
+built-in plugins (audiobooks, calendar, cameras, memory, browser) have used it for a while.
 
 A plugin is an ordinary Home Assistant custom integration that depends on `libreecho`
 and has a `libreecho.py` file. Install it through HACS like any integration; give it its
@@ -67,8 +67,9 @@ async def async_get_plugin(hass):
   - `api.async_sleep_timer(targets, minutes, fade_seconds=120)`,
     `api.async_cancel_sleep_timer(targets)`: on the Echo where its firmware can (smooth
     fade, dimming ring), otherwise in Home Assistant on the device's or its area's player.
-  - `api.async_ask_model(role, prompt, instructions=, structure=)` with role `voice`,
-    `research` or `background`.
+  - `api.async_ask_model(role, prompt, instructions=, structure=, attachments=)` with role
+    `voice`, `research`, `background` or `vision`. Attachments (AI Task models only) are
+    `{"media_content_id": "media-source://camera/camera.x", "media_content_type": "image/jpeg"}`.
 
 ## Rules
 
