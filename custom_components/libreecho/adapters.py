@@ -30,6 +30,7 @@ from homeassistant.helpers import (
 )
 
 from .devices import ESPHOME_DOMAIN, _node_name, is_echo
+from .pronounce import respeller
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -126,7 +127,9 @@ class EchoAdapter(DeviceAdapter):
         return f"{self.node}_{action}"
 
     async def async_say(self, text: str) -> None:
-        text = " ".join(text.split())[:TEXT_MAX]
+        # The Echo speaks this with its own voice, not Home Assistant's
+        # text-to-speech, so names are respelled here (pronounce.py).
+        text = " ".join(respeller(self.hass).respell(text).split())[:TEXT_MAX]
         if not text:
             return
         await self.hass.services.async_call(

@@ -108,6 +108,23 @@ Forgetting a person deletes all their clips. Voice ID never changes what anyone 
 
 Later, the Echo will make the voiceprint itself with the same model and send only that.
 
+### Saying names right
+
+Each person in **Voices** has a **Say … as** box: write the name they're called (their
+"call them" name, else their first name) the way it sounds, like `En-ree`, and press
+**Hear it**. To use it in replies:
+
+1. **Configure** LibreEcho and pick your usual **Text-to-speech engine**. That adds a
+   **Names said right** engine that passes everything on to it, with the same voice.
+2. In **Voice assistants**, choose **Names said right** as the assistant's text-to-speech.
+
+Only the spoken audio changes: the reply text and the History tab keep the real spelling.
+Whole words only, any case, so "Enrie's" is said "En-ree's" and "Henrietta" is left alone.
+It works for any voice hardware using that assistant (Echos, Voice PE, phones), and an
+Echo's own announcements (reminders, the inbox, `libreecho.say`) are respelled too. A
+respelling works with every engine, since Home Assistant Cloud, Piper and most others
+take plain text only, not phoneme markup.
+
 ## Plugins
 
 LibreEcho's features beyond the basics come as plugins, and anyone can write one: see

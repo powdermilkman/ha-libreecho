@@ -52,6 +52,9 @@ class Person:
     # or "chatty" replies.
     call_name: str | None = None
     reply_style: str = "normal"
+    # How to say the name they're called, spelled the way it sounds
+    # ("En-ree"), for spoken replies (pronounce.py).
+    pronunciation: str | None = None
 
 
 @dataclass

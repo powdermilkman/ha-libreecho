@@ -16,6 +16,7 @@
     "http",
     "panel_custom",
     "stt",
+    "tts",
     "websocket_api"
   ],
   "documentation": "https://github.com/powdermilkman/ha-libreecho",

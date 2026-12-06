@@ -14,7 +14,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
-from ..const import CONF_AGENT, CONF_STT_ENTITY, DOMAIN
+from ..const import CONF_AGENT, CONF_STT_ENTITY, CONF_TTS_ENTITY, DOMAIN
 from ..devices import echo_devices
 
 OPTION_PREFERRED = "preferred"
@@ -69,6 +69,7 @@ def setup_status(hass: HomeAssistant) -> dict[str, Any]:
     options = entries[0].options if entries else {}
     stt_id = _our_entity(hass, "stt", "stt")
     agent_id = _our_entity(hass, "conversation", "conversation")
+    tts_id = _our_entity(hass, "tts", "tts")
     by_name, preferred = _pipelines(hass)
 
     echoes = []
@@ -92,6 +93,7 @@ def setup_status(hass: HomeAssistant) -> dict[str, Any]:
                     "uses_agent": bool(
                         pipeline and agent_id and pipeline.conversation_engine == agent_id
                     ),
+                    "uses_tts": bool(pipeline and tts_id and pipeline.tts_engine == tts_id),
                 }
             )
     speaker = hass.data[DOMAIN]["speaker"]
@@ -100,6 +102,8 @@ def setup_status(hass: HomeAssistant) -> dict[str, Any]:
         "agent_chosen": bool(options.get(CONF_AGENT)),
         "stt_entity_id": stt_id,
         "agent_entity_id": agent_id,
+        "tts_chosen": bool(options.get(CONF_TTS_ENTITY)),
+        "tts_entity_id": tts_id,
         "echoes": sorted(echoes, key=lambda e: (e["name"].casefold(), e["pipeline"] or "")),
         "heard": dict(speaker.activity),
     }

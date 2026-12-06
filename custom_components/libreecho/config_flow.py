@@ -35,6 +35,7 @@ from .const import (
     CONF_RESEARCH_MODEL,
     CONF_VISION_MODEL,
     CONF_STT_ENTITY,
+    CONF_TTS_ENTITY,
     DOMAIN,
     SUBENTRY_MUSIC_FOLLOW,
 )
@@ -104,7 +105,7 @@ class LibreEchoOptionsFlow(OptionsFlow):
         if user_input is not None:
             if any(
                 user_input.get(k) in ours
-                for k in (CONF_STT_ENTITY, CONF_AGENT, CONF_ADMIN_AGENT, CONF_RESEARCH_MODEL, CONF_BACKGROUND_MODEL,
+                for k in (CONF_STT_ENTITY, CONF_TTS_ENTITY, CONF_AGENT, CONF_ADMIN_AGENT, CONF_RESEARCH_MODEL, CONF_BACKGROUND_MODEL,
                           CONF_VISION_MODEL)
             ):
                 errors["base"] = "not_ours"
@@ -120,6 +121,12 @@ class LibreEchoOptionsFlow(OptionsFlow):
                     description={"suggested_value": options.get(CONF_STT_ENTITY)},
                 ): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="stt", exclude_entities=list(ours))
+                ),
+                vol.Optional(
+                    CONF_TTS_ENTITY,
+                    description={"suggested_value": options.get(CONF_TTS_ENTITY)},
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="tts", exclude_entities=list(ours))
                 ),
                 vol.Optional(
                     CONF_AGENT,

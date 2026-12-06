@@ -154,6 +154,29 @@
     return box;
   }
 
+  /* "Say it as": the spelling only reaches the speaker through LibreEcho's
+     "Names said right" text-to-speech engine. */
+  function sayNote() {
+    const c = state.setup;
+    if (!c) return '';
+    if (!c.tts_chosen) {
+      return el('p', { className: 'v-error' }, ['To use this, choose your usual text-to-speech engine in ', link('LibreEcho, Configure', '/config/integrations/integration/libreecho'), ', then "Names said right" as the text-to-speech of your voice assistant.']);
+    }
+    const missing = (c.echoes || []).filter(e => !e.uses_tts).map(e => e.pipeline ? '"' + e.pipeline + '"' : e.name);
+    if (!missing.length) return '';
+    return el('p', { className: 'v-error' }, ['In ', link('Voice assistants', '/config/voice-assistants/assistants'), ', choose "Names said right" as the text-to-speech of ' + [...new Set(missing)].join(', ') + '.']);
+  }
+
+  async function hearName(p) {
+    error('');
+    try {
+      const res = await hass().callApi('POST', 'tts_get_url', { engine_id: state.setup.tts_entity_id, message: 'Hi ' + p.spoken_name + ', this is how I say your name.', cache: false });
+      await new Audio(res.url || res.path).play();
+    } catch (e) {
+      error((e && (e.body && e.body.message || e.message)) || 'Text-to-speech failed');
+    }
+  }
+
   function renderPeople() {
     const list = $('#v-people-list');
     list.textContent = '';
@@ -195,12 +218,19 @@
         style.append(el('option', { value, textContent: label, selected: value === (p.reply_style || 'normal') }));
       }
       style.onchange = async () => { await ws({ type: 'libreecho/voices/person/update', person_id: p.id, reply_style: style.value }); load(); };
+      const say = el('input', { type: 'text', value: p.pronunciation || '', placeholder: 'Say ' + p.spoken_name + ' as…', maxLength: 64, ariaLabel: 'How to say ' + p.spoken_name + ', spelled the way it sounds' });
+      say.onchange = async () => { await ws({ type: 'libreecho/voices/person/update', person_id: p.id, pronunciation: say.value.trim() || null }); load(); };
+      const hear = button('Hear it', () => hearName(p));
+      hear.disabled = !state.setup || !state.setup.tts_entity_id;
+      hear.title = hear.disabled ? 'Choose a text-to-speech engine in LibreEcho, Configure first' : 'Hear how replies say ' + p.spoken_name;
       const heard = p.last_heard ? 'last heard ' + when(p.last_heard.when) + (p.last_heard.device_name ? ' on ' + p.last_heard.device_name : '') : '';
       list.append(el('div', { className: 'v-row' }, [
         el('div', { className: 'v-head' }, [el('strong', { textContent: p.name }), el('span', { className: 'v-meta', textContent: [(p.guest ? 'guest' : ''), p.clips + ' clip' + (p.clips === 1 ? '' : 's'), heard].filter(Boolean).join(' · ') })]),
         p.guest || p.person_entity_id ? '' : el('p', { className: 'v-error', textContent: 'Link ' + p.name + ' to a Home Assistant person so reminders, calendars and accounts know who they are.' }),
         p.guest ? '' : el('div', { className: 'v-actions' }, [link]),
         p.guest ? '' : el('div', { className: 'v-actions' }, [call, style]),
+        p.guest ? '' : el('div', { className: 'v-actions' }, [el('span', { className: 'v-meta', textContent: 'Say ' + p.spoken_name + ' as' }), say, hear]),
+        p.guest || !p.pronunciation ? '' : sayNote(),
         el('div', { className: 'v-actions' }, [rename, listen, forget]),
         clips,
         p.guest ? '' : reminders(p)
@@ -218,7 +248,7 @@
 
   /* New clips and the setup check update by themselves, but never while
      someone is typing, choosing or listening. */
-  const shape = s => JSON.stringify([s.inbox.map(c => c.id), s.people.map(p => [p.id, p.name, p.clips, p.person_entity_id, p.call_name, p.reply_style, p.last_heard && p.last_heard.when]), s.setup]);
+  const shape = s => JSON.stringify([s.inbox.map(c => c.id), s.people.map(p => [p.id, p.name, p.clips, p.person_entity_id, p.call_name, p.reply_style, p.pronunciation, p.last_heard && p.last_heard.when]), s.setup]);
   async function refresh() {
     if (document.hidden || !state) return;
     const busy = document.activeElement && document.activeElement !== document.body;
