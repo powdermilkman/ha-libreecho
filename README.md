@@ -210,7 +210,9 @@ It is an Assist tool, so it works from any voice device and conversation agent.
 
 The voice model is picked for speed, so it can hand a question that needs real thinking
 (working something out step by step, sums, planning, comparing options, tricky explanations,
-advice) to the **research model** with the `ask` tool, then says the answer in its own words.
+advice) to the **research model** with the `ask` tool. The expert works the problem out in
+full and ends with a short spoken answer; the voice model says that answer with its figures
+unchanged, and keeps the working in case you ask how.
 "Should I overpay the mortgage or put it in savings?" goes to the stronger model;
 "turn on the kitchen light" never does.
 

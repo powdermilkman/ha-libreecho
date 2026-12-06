@@ -27,6 +27,7 @@ from __future__ import annotations
 import asyncio
 from contextvars import ContextVar
 import logging
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -52,13 +53,16 @@ NOTES_MAX = 2000
 _ANSWERING: ContextVar[bool] = ContextVar("libreecho_expert_answering", default=False)
 
 INSTRUCTIONS = (
-    "A household voice assistant is passing you a question it found hard. Think it "
-    "through carefully, then give the answer it should say out loud: two to five short "
-    "spoken sentences, no lists, no markdown, no links, unless the question needs more. "
-    "Lead with the answer, then the one or two reasons that matter. If something "
-    "important is missing, say what you'd need to know. Only answer; don't change "
-    "anything in the home. It is {now}.{who}"
+    "A household voice assistant is passing you a question it found hard. Work it out "
+    "properly: do the full calculation or reasoning step by step and check it; never "
+    "estimate a figure you can calculate. Then end with a line starting 'Answer:' that "
+    "gives the result in one to three plain spoken sentences (no markdown, no lists, no "
+    "links), with the exact figures from your working. If something important is "
+    "missing, say what you'd need to know. Only answer; don't change anything in the "
+    "home. It is {now}.{who}"
 )
+ANSWER_RE = re.compile(r"(?:^|\s)\**answer\**\s*:\**", re.IGNORECASE)
+WORKING_MAX = 1500
 
 CONTEXT = (
     "For questions that need careful thinking (working something out step by step, "
@@ -74,9 +78,12 @@ class Ask(PluginTool):
         "Ask a stronger, slower model a question that needs careful thinking: working "
         "something out step by step, maths, planning, comparing options, explaining "
         "something tricky, advice with trade-offs. Not for controlling devices, simple "
-        "facts or chit-chat. question: the full question, in words that make sense on "
-        "their own. notes: anything from the conversation it needs (earlier details, "
-        "numbers, preferences). Say the answer you get back in your own words. If it "
+        "facts or chit-chat. question: the full question in words that make sense on their "
+        "own, with every number and detail the person gave, exactly as they said it. "
+        "notes: anything else from the conversation it needs (earlier details, numbers, "
+        "preferences). Say the answer you get back, keeping its figures exactly as given: "
+        "don't round them differently or work them out again yourself; the working is "
+        "there if they ask how. If it "
         "comes back pending, tell them you're still thinking and the answer will be "
         "waiting for them (the ring glows; the Action button or 'read my messages' reads it)."
     )
@@ -149,7 +156,7 @@ class ExpertPlugin(LibreEchoPlugin):
             )
         finally:
             _ANSWERING.reset(token)
-        return " ".join(str(text or "").split())
+        return str(text or "").strip()
 
     async def async_ask(
         self, question: str, notes: str, turn, *, device_id: str | None = None
@@ -168,9 +175,13 @@ class ExpertPlugin(LibreEchoPlugin):
         except HomeAssistantError as err:
             _LOGGER.warning("The expert couldn't answer %r: %s", question, err)
             return {"error": f"The stronger model couldn't answer: {err}"}
-        if not text:
+        answer, working = split_answer(text)
+        if not answer:
             return {"error": "The stronger model gave no answer"}
-        return {"answer": text}
+        result = {"answer": answer}
+        if working:
+            result["working"] = working
+        return result
 
     def _later(self, question: str, job: asyncio.Future, turn, device_id: str | None) -> dict:
         """Too slow to wait for: finish in the background, answer via the inbox."""
@@ -181,7 +192,7 @@ class ExpertPlugin(LibreEchoPlugin):
 
         async def deliver() -> None:
             try:
-                text = await job
+                text = split_answer(await job)[0]
             except Exception as err:  # noqa: BLE001 - reported through the inbox
                 _LOGGER.warning("The expert couldn't answer %r: %s", question, err)
                 text = f"I couldn't finish thinking about {question}."
@@ -203,3 +214,23 @@ class ExpertPlugin(LibreEchoPlugin):
             "pending": True,
             "answer": "still thinking; it will wait on this device and the ring glows when ready",
         }
+
+
+def split_answer(text: str) -> tuple[str, str]:
+    """(the answer to say, the end of the working before it).
+
+    The expert ends with a line starting "Answer:". Without one, all of it
+    is the answer.
+    """
+    text = (text or "").strip()
+    marks = list(ANSWER_RE.finditer(text))
+    if not marks:
+        return " ".join(text.split()), ""
+    last = marks[-1]
+    answer = " ".join(text[last.end():].replace("*", "").split())
+    working = " ".join(text[: last.start()].split())
+    if not answer:
+        return working, ""
+    if len(working) > WORKING_MAX:
+        working = "..." + working[-WORKING_MAX:]
+    return answer, working
