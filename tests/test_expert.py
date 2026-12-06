@@ -31,12 +31,14 @@ def plugin(hass):
 
 async def call(hass, device_id, args):
     tool = (await tools_for(hass, device_id))[TOOL]
-    return await tool.async_call(
+    result = await tool.async_call(
         hass,
         llm.ToolInput(tool_name=tool.name, tool_args=args),
         llm.LLMContext(platform="test", context=Context(), language="en",
                        assistant="conversation", device_id=device_id),
     )
+    # A dict, or a ToolResult wrapping one once tools return those.
+    return getattr(result, "data", result)
 
 
 async def test_only_offered_when_something_stronger_is_set(hass, household, monkeypatch):
