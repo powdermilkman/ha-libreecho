@@ -166,6 +166,24 @@ account, so progress is read from and saved to it. Then set each person's **Musi
 user** on the Plugins tab (or leave it empty if the username is their first name). Unknown
 voices and guests use the default account.
 
+While an Echo's Music Assistant player (or its own media player) reads an audiobook or a podcast, the Echo's light
+ring skips its music visuals and stays on its resting look; music brings them back. It
+works however the book was started (voice, the Music Assistant app, an automation). Each
+Echo has a **Music visuals off for audiobooks** switch (on by default) to turn this off.
+It needs Echo firmware with the `set_spoken_audio` action.
+
+Spoken audio is recognised by the words audiobook, podcast, Audible or Pocket Casts (or a
+Spotify `spotify:episode:` id) in the player's content id, content type, app or source.
+That covers every Music Assistant provider (Audiobookshelf, Audible, podcast feeds, Spotify
+podcasts) and most other players. Titles are not checked.
+
+Ducking isn't enough for a narrator: their voice gets heard as the end of your request. So
+when a voice device (an Echo, or any Assist satellite such as a Voice PE) starts listening
+while its Music Assistant player reads a book or a podcast, the book pauses, and carries on
+once the device is idle again. If the request itself told that player to do something
+("pause the book", "play some music"), it is left as the request left it. Each voice device
+has a **Pause audiobooks while listening** switch (on by default).
+
 ## Inbox and calendars
 
 One household inbox holds **reminders** (said after the next answer to their person, once voice

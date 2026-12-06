@@ -110,6 +110,14 @@
       "sleep_timer": {
         "name": "Sleep timer"
       }
+    },
+    "switch": {
+      "audiobook_visuals_off": {
+        "name": "Music visuals off for audiobooks"
+      },
+      "pause_books_listening": {
+        "name": "Pause audiobooks while listening"
+      }
     }
   },
   "config_subentries": {
