@@ -7,7 +7,9 @@ its resting look. Music brings the visuals back.
 
 Music Assistant's Home Assistant player reports ``media_content_type`` "music"
 even for a book, so the content id is what tells: ``library://audiobook/290``,
-``<provider>://podcast_episode/...`` and so on.
+``<provider>://podcast_episode/...`` and so on. Other services say it in their
+content id, content type, app or source (see SPOKEN_WORDS), and the device's
+own media player is checked as well as its Music Assistant player.
 
 Each Echo has a "Music visuals off for audiobooks" switch, on by default. An
 Echo forgets the hold when it loses Home Assistant, so it is sent again when the
@@ -53,18 +55,36 @@ _LOGGER = logging.getLogger(__name__)
 
 ACTION = "set_spoken_audio"
 PLAYING = {"playing", "buffering"}
-SPOKEN_TYPES = {"audiobook", "podcast", "episode", "podcast_episode"}
-SPOKEN_ID = re.compile(r"://(audiobook|podcast|podcast_episode)/", re.IGNORECASE)
+# Words that mark spoken audio in a player's content id, content type, app or
+# source, whichever service it came from: Music Assistant ("library://audiobook/",
+# "<provider>://podcast_episode/"), Spotify ("spotify:episode:", type "podcast"),
+# Cast and Apple TV apps ("Audible", "Podcasts", "Pocket Casts"), feed URLs
+# (".../podcast/...mp3"). Titles are not looked at: a song may be called anything.
+# "episode" alone is not enough (Home Assistant uses it for TV), except Spotify's.
+SPOKEN_WORDS = re.compile(r"audio[ _-]?books?|podcasts?|audible|pocket ?casts|spotify:episode:", re.IGNORECASE)
+SPOKEN_FIELDS = ("media_content_id", "media_content_type", "app_name", "app_id", "source")
 
 
 def is_spoken(state: State | None) -> bool:
     """Whether a media player is playing an audiobook or a podcast."""
     if state is None or state.state not in PLAYING:
         return False
-    kind = str(state.attributes.get("media_content_type") or "").casefold()
-    if kind in SPOKEN_TYPES:
-        return True
-    return bool(SPOKEN_ID.search(str(state.attributes.get("media_content_id") or "")))
+    return any(SPOKEN_WORDS.search(str(state.attributes.get(f) or "")) for f in SPOKEN_FIELDS)
+
+
+def spoken_player(hass: HomeAssistant, device_id: str) -> str | None:
+    """The player reading a book or podcast on this voice device, if any.
+
+    Its Music Assistant player, else its own media player (a podcast URL sent
+    straight to an Echo, an app casting to a satellite's speaker).
+    """
+    from .adapters import async_get_adapter
+
+    adapter = async_get_adapter(hass, device_id)
+    for player in (ma_player_for(hass, device_id), adapter and adapter.media_player):
+        if player and is_spoken(hass.states.get(player)):
+            return player
+    return None
 
 
 class SpokenAudio:
@@ -146,8 +166,8 @@ class SpokenAudio:
         if new.state == "listening" and device_id not in self._paused:
             if not self.pause_enabled.get(device_id, True):
                 return
-            player = ma_player_for(self.hass, device_id)
-            if player is None or not is_spoken(self.hass.states.get(player)):
+            player = spoken_player(self.hass, device_id)
+            if player is None:
                 return
             self._paused[device_id] = player
             self._touched.discard(player)
@@ -196,12 +216,7 @@ class SpokenAudio:
         service = self._service(device_id)
         if service is None:
             return
-        player = ma_player_for(self.hass, device_id)
-        want = (
-            self.enabled.get(device_id, True)
-            and player is not None
-            and is_spoken(self.hass.states.get(player))
-        )
+        want = self.enabled.get(device_id, True) and spoken_player(self.hass, device_id) is not None
         if self._sent.get(device_id) is want:
             return
         try:

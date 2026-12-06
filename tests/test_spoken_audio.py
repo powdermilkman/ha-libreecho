@@ -29,6 +29,12 @@ def test_is_spoken():
     assert is_spoken(State("media_player.x", "playing", BOOK))
     assert is_spoken(State("media_player.x", "playing", {"media_content_id": "audiobookshelf--a://podcast_episode/9"}))
     assert is_spoken(State("media_player.x", "buffering", {"media_content_type": "podcast"}))
+    assert is_spoken(State("media_player.x", "playing", {"media_content_id": "spotify:episode:4rOoJ6Egrf8K2IrywzwOMk"}))
+    assert is_spoken(State("media_player.x", "playing", {"app_name": "Audible"}))
+    assert is_spoken(State("media_player.x", "playing", {"app_name": "Pocket Casts"}))
+    assert is_spoken(State("media_player.x", "playing", {"media_content_id": "https://feeds.example.com/podcasts/ep12.mp3"}))
+    assert not is_spoken(State("media_player.x", "playing", {"media_content_type": "episode", "app_name": "Plex"}))
+    assert not is_spoken(State("media_player.x", "playing", {"media_title": "Podcast", "media_content_id": "spotify:track:1"}))
     assert not is_spoken(State("media_player.x", "paused", BOOK))
     assert not is_spoken(State("media_player.x", "playing", SONG))
     assert not is_spoken(None)
@@ -187,3 +193,17 @@ async def test_music_does_not_pause_and_switch_turns_it_off(hass, echoes, setup_
     await hass.services.async_call("switch", "turn_off", {"entity_id": switch}, blocking=True)
     await request(hass, sat)
     assert calls == []
+
+
+async def test_podcast_url_on_the_echos_own_player(hass, echoes, setup_integration):
+    echo = await echoes.add("echo-kitchen", "02:00:00:00:00:01")
+    calls = spoken_calls(hass, "echo_kitchen")
+    own = er.async_get(hass).async_get_or_create(
+        "media_player", "esphome", "02:00:00:00:00:01/0/media_player/Media player", device_id=echo.device_id
+    ).entity_id
+    hass.states.async_set(own, "idle")
+    await setup_integration()
+    await hass.async_block_till_done()
+    hass.states.async_set(own, "playing", {"media_content_id": "https://feeds.example.com/podcast/ep12.mp3"})
+    await hass.async_block_till_done()
+    assert calls == [False, True]
