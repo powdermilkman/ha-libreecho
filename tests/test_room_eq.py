@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.libreecho.const import ROOM_EQ_SWEEP
 from custom_components.libreecho.room_eq import filters_to_list, list_to_filters
@@ -97,7 +98,33 @@ async def test_state_reads_the_entities(hass, echoes, setup_integration, hass_ws
         ],
         "sweep": ROOM_EQ_SWEEP,
         "owner_eq": None,
+        "voicing_volume": None,
     }
+
+
+async def test_state_says_the_volume_the_sweep_plays_at(hass, echoes, setup_integration, hass_ws_client):
+    echo = await echoes.add("echo-kitchen", "02:00:00:00:00:01")
+    reg = er.async_get(hass)
+    entry_id = reg.async_get(echo.switch_entity).config_entry_id
+    ids = {
+        name: reg.async_get_or_create(
+            "number", "esphome", f"02:00:00:00:00:01/0/number/{name}",
+            config_entry=hass.config_entries.async_get_entry(entry_id), device_id=echo.device_id,
+        ).entity_id
+        for name in ("Volume", "Reply volume")
+    }
+    await setup_integration()
+    client = await hass_ws_client(hass)
+
+    async def volume():
+        res = await ws(client, {"type": "libreecho/room_eq/state", "device_id": echo.device_id})
+        return res["result"]["voicing_volume"]
+
+    hass.states.async_set(ids["Volume"], "70")
+    hass.states.async_set(ids["Reply volume"], "unavailable")
+    assert await volume() == 70  # no reply volume: the master volume
+    hass.states.async_set(ids["Reply volume"], "45")
+    assert await volume() == 45  # the sweep is a reply-class sound
 
 
 async def test_state_when_echo_disconnected(hass, echoes, setup_integration, hass_ws_client):

@@ -15,6 +15,10 @@ ECHO_MANUFACTURER: Final = "libreecho"
 ROOM_OBJECT_ID: Final = "room"
 ROOM_EQ_SWITCH_OBJECT_ID: Final = "room_eq"
 ROOM_EQ_FILTERS_OBJECT_ID: Final = "room_eq_filters"
+# The Echo's volumes (0-100). The sweep is a reply-class sound, so it plays at
+# the reply volume, which follows the master volume unless set on its own.
+VOLUME_OBJECT_ID: Final = "volume"
+REPLY_VOLUME_OBJECT_ID: Final = "reply_volume"
 ACTION_SET_ROOM_EQ: Final = "set_room_eq"
 ACTION_ROOM_EQ_SWEEP: Final = "room_eq_sweep"
 ACTION_ROOM_IDENT: Final = "room_ident"

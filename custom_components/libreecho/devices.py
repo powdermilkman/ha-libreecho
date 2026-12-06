@@ -27,7 +27,9 @@ from .const import (
     ECHO_MANUFACTURER,
     ROOM_EQ_FILTERS_OBJECT_ID,
     ROOM_EQ_SWITCH_OBJECT_ID,
+    REPLY_VOLUME_OBJECT_ID,
     ROOM_OBJECT_ID,
+    VOLUME_OBJECT_ID,
 )
 
 
@@ -44,6 +46,8 @@ class Echo:
     node_name: str | None
     area_name: str | None = None
     can_identify: bool = False
+    volume_entity_id: str | None = None
+    reply_volume_entity_id: str | None = None
 
     @property
     def supports_room_eq(self) -> bool:
@@ -161,6 +165,8 @@ def async_get_echo(hass: HomeAssistant, device_id: str) -> Echo | None:
         ),
         node_name=node,
         area_name=area.name if area else None,
+        volume_entity_id=_entity_id(entities, "number", VOLUME_OBJECT_ID),
+        reply_volume_entity_id=_entity_id(entities, "number", REPLY_VOLUME_OBJECT_ID),
         # Firmware from before the "Which Echo?" chime has no room_ident.
         can_identify=bool(
             node and hass.services.has_service(ESPHOME_DOMAIN, f"{node}_{ACTION_ROOM_IDENT}")
