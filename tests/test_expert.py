@@ -64,7 +64,7 @@ async def test_answers_within_the_request_and_cannot_ask_itself(hass, household,
     async def fake_ask(hass, role, prompt, **kwargs):
         # The expert's own request must not offer the tool again.
         asked.append((role, prompt, kwargs["instructions"], await tools_for(hass, None)))
-        return "  Take the train:\nit's 20 minutes quicker. "
+        return "Drive: 55 min plus 15 to park.\nTrain: 40 min.\n\n**Answer:** Take the train:\nit's 30 minutes quicker. "
 
     await ask(hass, "should I drive or take the train", household, 1000)
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -72,7 +72,10 @@ async def test_answers_within_the_request_and_cannot_ask_itself(hass, household,
     result = await call(hass, household.echo.device_id, {
         "question": "Drive or train to Leeds at 8am?", "notes": "They hate parking.",
     })
-    assert result == {"answer": "Take the train: it's 20 minutes quicker."}
+    assert result == {
+        "answer": "Take the train: it's 30 minutes quicker.",
+        "working": "Drive: 55 min plus 15 to park. Train: 40 min.",
+    }
     [(role, prompt, instructions, inner_tools)] = asked
     assert role == models.RESEARCH
     assert "Drive or train to Leeds at 8am?" in prompt and "They hate parking." in prompt
@@ -87,7 +90,7 @@ async def test_slow_answers_wait_in_the_inbox(hass, household, monkeypatch):
 
     async def fake_ask(hass, role, prompt, **kwargs):
         await release.wait()
-        return "About 4,200 pounds a year."
+        return "Working... Answer: About 4,200 pounds a year."
 
     await ask(hass, "work out the mortgage", household, 1000)
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -115,3 +118,15 @@ async def test_strangers_are_not_left_a_message(hass, household, monkeypatch):
     assert "took too long" in result["error"]
     await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.data[DOMAIN]["inbox"].store.glowing_for(household.echo.device_id) == []
+
+
+def test_split_answer():
+    split = expert_module.split_answer
+    assert split("Just this.") == ("Just this.", "")
+    assert split("Step 1: x. Step 2: y.\nAnswer: 10.6 years sooner, $205,600 saved.") == (
+        "10.6 years sooner, $205,600 saved.", "Step 1: x. Step 2: y.",
+    )
+    # The last Answer wins; an empty one falls back to the working.
+    assert split("answer: draft\nANSWER: final")[0] == "final"
+    assert split("Some working. Answer:") == ("Some working.", "")
+    assert split("x" * 3000 + " Answer: y")[1].startswith("...")
