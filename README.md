@@ -166,6 +166,12 @@ account, so progress is read from and saved to it. Then set each person's **Musi
 user** on the Plugins tab (or leave it empty if the username is their first name). Unknown
 voices and guests use the default account.
 
+While an Echo's Music Assistant player reads an audiobook or a podcast, the Echo's light
+ring skips its music visuals and stays on its resting look; music brings them back. It
+works however the book was started (voice, the Music Assistant app, an automation). Each
+Echo has a **Music visuals off for audiobooks** switch (on by default) to turn this off.
+It needs Echo firmware with the `set_spoken_audio` action.
+
 ## Inbox and calendars
 
 One household inbox holds **reminders** (said after the next answer to their person, once voice

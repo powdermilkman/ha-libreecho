@@ -41,6 +41,7 @@ from .sleep_intents import (
     SleepTimerIntent,
 )
 from .sleep_timer import SleepTimers
+from .spoken_audio import SpokenAudio
 from .speaker.embedder import Embedder
 from .speaker.manager import SpeakerID
 from .speaker.store import SpeakerStore
@@ -67,6 +68,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
     follow = MusicFollow(hass, entry)
     hass.data.setdefault(DOMAIN, {})["music_follow"] = follow
     follow.async_start()
+    spoken = SpokenAudio(hass)
+    hass.data[DOMAIN]["spoken_audio"] = spoken
 
     base = Path(hass.config.path(DOMAIN))
     store = SpeakerStore(hass, base / "clips")
@@ -118,6 +121,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
         await host.async_add(plugin)
     await host.async_discover()
     inbox.async_start()
+    spoken.async_start()
 
     async def plugins_changed() -> None:
         if hass.data.get(DOMAIN, {}).get("plugins") is host:
@@ -143,6 +147,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -
         return False
     entry.runtime_data.async_stop()
     hass.data[DOMAIN].pop("music_follow").async_stop()
+    hass.data[DOMAIN].pop("spoken_audio").async_stop()
     async_unload_room_eq(hass)
     speaker: SpeakerID = hass.data[DOMAIN].pop("speaker")
     await speaker.store.async_flush()
