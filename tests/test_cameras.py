@@ -10,7 +10,7 @@ from custom_components.libreecho import models
 from custom_components.libreecho.const import DOMAIN
 
 from .test_people import household  # noqa: F401
-from .test_plugins import tools_for
+from .test_plugins import tools_for, unwrap
 from .test_voice_id import voice_id  # noqa: F401
 
 TOOL = "libreecho__cameras_look"
@@ -51,12 +51,12 @@ def fake_model(hass, monkeypatch, entity="ai_task.claude", answer="A grey car is
 async def look(hass, device_id, args):
     tools = await tools_for(hass, device_id)
     tool = tools[TOOL]
-    return await tool.async_call(
+    return unwrap(await tool.async_call(
         hass,
         llm.ToolInput(tool_name=tool.name, tool_args=args),
         llm.LLMContext(platform="test", context=Context(), language="en",
                        assistant="conversation", device_id=device_id),
-    )
+    ))
 
 
 async def test_looks_at_the_named_camera(hass, household, monkeypatch):

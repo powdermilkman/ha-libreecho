@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 import voluptuous as vol
@@ -105,6 +106,13 @@ async def tools_for(hass, device_id):
     return {t.name: t for t in api.tools}
 
 
+def unwrap(result):
+    """A tool's data, after checking it came back as a ToolResult."""
+    assert isinstance(result, llm.ToolResult), result
+    assert result.error == ("error" in result.data)
+    return result.data
+
+
 async def test_plugin_tools_context_after_turn_and_tab(hass, household, hass_ws_client):
     plugin = Fake()
     await host(hass).async_add(plugin)
@@ -123,7 +131,7 @@ async def test_plugin_tools_context_after_turn_and_tab(hass, household, hass_ws_
         llm.LLMContext(platform="test", context=Context(), language="en",
                        assistant="conversation", device_id=household.echo.device_id),
     )
-    assert result == {"person": "Austin", "args": {"loud": True}}
+    assert result == llm.ToolResult(data={"person": "Austin", "args": {"loud": True}})
 
     panel = hass.data["frontend_panels"]["libreecho"]
     # Plugin tabs, by plugin key, then Plugins last.
@@ -298,3 +306,37 @@ async def test_model_roles_fall_back_and_answer(hass, household):
         hass, models.BACKGROUND, "pick memories", structure={"x": {"selector": {"text": {}}}}
     )
     assert answer == {"echo": "pick memories", "task": "LibreEcho"}
+
+
+async def test_plugin_tools_return_tool_results(hass, household):
+    """Home Assistant gets ToolResults, so it logs no deprecation, and dict
+    errors are marked as failed calls."""
+    class FailTool(PluginTool):
+        name = "fail"
+        description = "Always fails"
+
+        async def async_run(self, turn, args, llm_context):
+            return {"error": "Nope."}
+
+    class Failing(Fake):
+        key = "failing"
+
+        def tools(self, turn):
+            return [WhoTool(self), FailTool(self)]
+
+    await host(hass).async_add(Failing())
+    await hass.async_block_till_done()
+    api = await llm.async_get_api(
+        hass,
+        llm.LLM_API_ASSIST,
+        llm.LLMContext(
+            platform="test", context=Context(), language="en",
+            assistant="conversation", device_id=household.echo.device_id,
+        ),
+    )
+    with patch("homeassistant.helpers.frame.report_usage") as report:
+        ok = await api.async_call_tool(llm.ToolInput(tool_name="libreecho__failing_who", tool_args={}))
+        failed = await api.async_call_tool(llm.ToolInput(tool_name="libreecho__failing_fail", tool_args={}))
+    assert ok == llm.ToolResult(data={"person": None, "args": {}})
+    assert failed == llm.ToolResult(data={"error": "Nope."}, error=True)
+    report.assert_not_called()
