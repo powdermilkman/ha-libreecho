@@ -91,3 +91,99 @@ async def test_old_firmware_is_left_alone(hass, echoes, setup_integration):
     await setup_integration()
     hass.states.async_set(player, "playing", BOOK)
     await hass.async_block_till_done()  # no set_spoken_audio action: nothing to call, nothing raised
+
+
+def media_calls(hass):
+    """media_player pause/play that change the fake player's state like a real one."""
+    calls: list = []
+
+    @callback
+    def handler(call: ServiceCall) -> None:
+        entity = call.data["entity_id"]
+        calls.append((call.service, entity))
+        state = hass.states.get(entity)
+        new = {"media_pause": "paused", "media_play": "playing", "media_stop": "idle"}.get(call.service)
+        if new and state is not None:
+            hass.states.async_set(entity, new, dict(state.attributes))
+
+    for service in ("media_pause", "media_play", "media_stop", "play_media"):
+        hass.services.async_register("media_player", service, handler)
+    return calls
+
+
+async def kitchen_reading(hass, echoes, setup_integration):
+    echo = await echoes.add("echo-kitchen", "02:00:00:00:00:01")
+    spoken_calls(hass, "echo_kitchen")
+    sat = er.async_get(hass).async_get_or_create(
+        "assist_satellite", "esphome", "02:00:00:00:00:01/0/assist_satellite/Assist satellite",
+        device_id=echo.device_id,
+    ).entity_id
+    hass.states.async_set(sat, "idle")
+    player = ma_player(hass, None, "kitchen-ma", "Echo Kitchen")
+    hass.states.async_set(player, "playing", BOOK)
+    calls = media_calls(hass)
+    await setup_integration()
+    await hass.async_block_till_done()
+    return echo, sat, player, calls
+
+
+async def request(hass, sat, during=None):
+    for state in ("listening", "processing", "responding"):
+        hass.states.async_set(sat, state)
+        await hass.async_block_till_done()
+        if state == "processing" and during:
+            await during()
+    hass.states.async_set(sat, "idle")
+    await hass.async_block_till_done()
+
+
+async def test_book_pauses_while_listening_and_resumes(hass, echoes, setup_integration):
+    _echo, sat, player, calls = await kitchen_reading(hass, echoes, setup_integration)
+    hass.states.async_set(sat, "listening")
+    await hass.async_block_till_done()
+    assert calls == [("media_pause", player)]
+    assert hass.states.get(player).state == "paused"
+    for state in ("processing", "responding", "listening", "processing", "responding", "idle"):  # a follow-up too
+        hass.states.async_set(sat, state)
+        await hass.async_block_till_done()
+    assert calls == [("media_pause", player), ("media_play", player)]
+    assert hass.states.get(player).state == "playing"
+
+
+async def test_left_alone_when_the_request_changed_playback(hass, echoes, setup_integration):
+    _echo, sat, player, calls = await kitchen_reading(hass, echoes, setup_integration)
+
+    async def stop_it():
+        await hass.services.async_call("media_player", "media_stop", {"entity_id": player}, blocking=True)
+
+    await request(hass, sat, stop_it)
+    assert calls == [("media_pause", player), ("media_stop", player)]
+
+    # "Pause the book" while already paused for the request: stays paused.
+    hass.states.async_set(player, "playing", BOOK)
+    await hass.async_block_till_done()
+    calls.clear()
+
+    async def pause_it():
+        await hass.services.async_call("media_player", "media_pause", {"entity_id": player}, blocking=True)
+
+    await request(hass, sat, pause_it)
+    assert calls == [("media_pause", player), ("media_pause", player)]
+    assert hass.states.get(player).state == "paused"
+
+
+async def test_music_does_not_pause_and_switch_turns_it_off(hass, echoes, setup_integration):
+    echo, sat, player, calls = await kitchen_reading(hass, echoes, setup_integration)
+    hass.states.async_set(player, "playing", SONG)
+    await request(hass, sat)
+    assert calls == []
+
+    hass.states.async_set(player, "playing", BOOK)
+    switch = next(
+        e.entity_id for e in er.async_entries_for_device(er.async_get(hass), echo.device_id)
+        if e.domain == "switch" and e.unique_id.endswith("-pause_books_listening")
+    )
+    assert hass.states.get(switch).name.endswith("Pause audiobooks while listening")
+    await hass.services.async_call("switch", "turn_off", {"entity_id": switch}, blocking=True)
+    await request(hass, sat)
+    assert calls == []

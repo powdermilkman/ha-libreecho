@@ -114,6 +114,9 @@
     "switch": {
       "audiobook_visuals_off": {
         "name": "Music visuals off for audiobooks"
+      },
+      "pause_books_listening": {
+        "name": "Pause audiobooks while listening"
       }
     }
   },

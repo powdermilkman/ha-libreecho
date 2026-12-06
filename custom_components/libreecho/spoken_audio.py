@@ -12,6 +12,14 @@ even for a book, so the content id is what tells: ``library://audiobook/290``,
 Each Echo has a "Music visuals off for audiobooks" switch, on by default. An
 Echo forgets the hold when it loses Home Assistant, so it is sent again when the
 Echo comes back.
+
+Pausing for a request: ducking is not enough for a narrator, whose voice gets
+heard as the end of the request. So when a voice device (an Echo or any Assist
+satellite) starts listening while its Music Assistant player reads a book or
+a podcast, the player is paused, and played again once the device is idle. It
+is left paused if anything else asked that player to do something meanwhile
+("pause the book", "play some music", "next chapter"). Each voice device has a
+"Pause audiobooks while listening" switch, on by default.
 """
 
 from __future__ import annotations
@@ -19,9 +27,16 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from collections import deque
 
-from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    EVENT_CALL_SERVICE,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+)
 from homeassistant.core import (
+    Context,
     Event,
     EventStateChangedData,
     HomeAssistant,
@@ -32,7 +47,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
 from .devices import ESPHOME_DOMAIN, echo_devices
-from .media import ma_player_for
+from .media import MA, ma_player_for
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -60,18 +75,31 @@ class SpokenAudio:
         self.enabled: dict[str, bool] = {}  # device id -> switch; missing is on
         self._sent: dict[str, bool] = {}
         self._lock = asyncio.Lock()
-        self._unsub = None
+        self._unsub: list = []
+        self.pause_enabled: dict[str, bool] = {}  # device id -> switch; missing is on
+        self._paused: dict[str, str] = {}  # device id -> player paused for its request
+        self._touched: set[str] = set()  # paused players someone else has since controlled
+        # Context ids of our own recent pause and play calls. Kept after the call
+        # returns: the bus hands the call event to listeners later.
+        self._ours: deque[str] = deque(maxlen=16)
 
     @callback
     def async_start(self) -> None:
-        self._unsub = self.hass.bus.async_listen("state_changed", self._state_changed)
+        self._unsub = [
+            self.hass.bus.async_listen("state_changed", self._state_changed),
+            self.hass.bus.async_listen(EVENT_CALL_SERVICE, self._service_called),
+        ]
         self.async_schedule()
 
     @callback
     def async_stop(self) -> None:
-        if self._unsub:
-            self._unsub()
-            self._unsub = None
+        for unsub in self._unsub:
+            unsub()
+        self._unsub = []
+
+    @callback
+    def async_set_pause_enabled(self, device_id: str, on: bool) -> None:
+        self.pause_enabled[device_id] = on
 
     @callback
     def async_set_enabled(self, device_id: str, on: bool) -> None:
@@ -86,6 +114,9 @@ class SpokenAudio:
     def _state_changed(self, event: Event[EventStateChangedData]) -> None:
         entity_id = event.data["entity_id"]
         new, old = event.data.get("new_state"), event.data.get("old_state")
+        if entity_id.startswith("assist_satellite."):
+            self._satellite_changed(entity_id, old, new)
+            return
         if entity_id.startswith("media_player."):
             if new is None or old is None or is_spoken(new) != is_spoken(old) or new.state != old.state:
                 self.async_schedule()
@@ -101,6 +132,60 @@ class SpokenAudio:
             if entry is not None and entry.platform == ESPHOME_DOMAIN and entry.device_id in self._sent:
                 self._sent.pop(entry.device_id, None)
                 self.async_schedule()
+
+    # -- pausing for a request ----------------------------------------------
+
+    @callback
+    def _satellite_changed(self, entity_id: str, old: State | None, new: State | None) -> None:
+        if old is None or new is None or old.state == new.state:
+            return
+        entry = er.async_get(self.hass).async_get(entity_id)
+        if entry is None or entry.device_id is None:
+            return
+        device_id = entry.device_id
+        if new.state == "listening" and device_id not in self._paused:
+            if not self.pause_enabled.get(device_id, True):
+                return
+            player = ma_player_for(self.hass, device_id)
+            if player is None or not is_spoken(self.hass.states.get(player)):
+                return
+            self._paused[device_id] = player
+            self._touched.discard(player)
+            self.hass.async_create_task(self._call(player, "media_pause"), "libreecho pause book")
+        elif new.state == "idle" and device_id in self._paused:
+            player = self._paused.pop(device_id)
+            if player in self._touched or player in self._paused.values():
+                self._touched.discard(player)
+                return
+            state = self.hass.states.get(player)
+            if state is not None and state.state == "paused":
+                self.hass.async_create_task(self._call(player, "media_play"), "libreecho resume book")
+
+    @callback
+    def _service_called(self, event: Event) -> None:
+        if not self._paused or event.context.id in self._ours:
+            return
+        if event.data.get("domain") not in ("media_player", MA):
+            return
+        data = event.data.get("service_data") or {}
+        ids = data.get(ATTR_ENTITY_ID)
+        if ids is None:
+            # Aimed by area or device: it could be ours, so stay paused.
+            self._touched.update(self._paused.values())
+            return
+        for entity_id in [ids] if isinstance(ids, str) else ids:
+            if entity_id in self._paused.values():
+                self._touched.add(entity_id)
+
+    async def _call(self, player: str, service: str) -> None:
+        context = Context()
+        self._ours.append(context.id)
+        try:
+            await self.hass.services.async_call(
+                "media_player", service, {ATTR_ENTITY_ID: player}, blocking=True, context=context
+            )
+        except HomeAssistantError as err:
+            _LOGGER.debug("Could not %s %s: %s", service, player, err)
 
     async def async_refresh(self) -> None:
         async with self._lock:

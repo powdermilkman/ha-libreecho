@@ -172,6 +172,13 @@ works however the book was started (voice, the Music Assistant app, an automatio
 Echo has a **Music visuals off for audiobooks** switch (on by default) to turn this off.
 It needs Echo firmware with the `set_spoken_audio` action.
 
+Ducking isn't enough for a narrator: their voice gets heard as the end of your request. So
+when a voice device (an Echo, or any Assist satellite such as a Voice PE) starts listening
+while its Music Assistant player reads a book or a podcast, the book pauses, and carries on
+once the device is idle again. If the request itself told that player to do something
+("pause the book", "play some music"), it is left as the request left it. Each voice device
+has a **Pause audiobooks while listening** switch (on by default).
+
 ## Inbox and calendars
 
 One household inbox holds **reminders** (said after the next answer to their person, once voice

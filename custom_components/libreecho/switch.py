@@ -1,5 +1,6 @@
 """"Music follows <name>" switches, one per Music follow sub-entry, and a
-"Music visuals off for audiobooks" switch on each Echo."""
+"Music visuals off for audiobooks" switch on each Echo and a "Pause audiobooks
+while listening" switch on each voice device."""
 
 from __future__ import annotations
 
@@ -13,8 +14,8 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
+from .adapters import EchoAdapter, async_get_adapter, async_get_voice_devices
 from .const import DOMAIN, SUBENTRY_MUSIC_FOLLOW
-from .devices import echo_devices, is_echo
 from .music_follow import MusicFollow
 from .spoken_audio import SpokenAudio
 
@@ -36,21 +37,27 @@ async def async_setup_entry(
     added: set[str] = set()
 
     @callback
-    def add(devices: list[dr.DeviceEntry]) -> None:
-        new = [SpokenAudioSwitch(spoken, d) for d in devices if d.id not in added]
-        added.update(d.id for d in devices)
+    def add(adapters) -> None:
+        registry = dr.async_get(hass)
+        new: list[SwitchEntity] = []
+        for adapter in adapters:
+            if adapter.device_id in added or (device := registry.async_get(adapter.device_id)) is None:
+                continue
+            added.add(adapter.device_id)
+            new.append(PauseBooksSwitch(spoken, device))
+            if isinstance(adapter, EchoAdapter):
+                new.append(SpokenAudioSwitch(spoken, device))
         if new:
             async_add_entities(new)
 
-    add(echo_devices(hass))
+    add(async_get_voice_devices(hass))
 
     @callback
     def device_changed(event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
         if event.data["action"] == "remove":
             return
-        device = dr.async_get(hass).async_get(event.data["device_id"])
-        if device is not None and is_echo(hass, device):
-            add([device])
+        if (adapter := async_get_adapter(hass, event.data["device_id"])) is not None:
+            add([adapter])
 
     entry.async_on_unload(hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, device_changed))
 
@@ -117,3 +124,18 @@ class SpokenAudioSwitch(RestoreEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         self._set(False)
         self.async_write_ha_state()
+
+
+class PauseBooksSwitch(SpokenAudioSwitch):
+    """Whether an audiobook or podcast pauses while this device listens. On until turned off."""
+
+    _attr_translation_key = "pause_books_listening"
+    _attr_icon = "mdi:book-clock"
+
+    def __init__(self, spoken: SpokenAudio, device: dr.DeviceEntry) -> None:
+        super().__init__(spoken, device)
+        self._attr_unique_id = f"{device.id}-pause_books_listening"
+
+    def _set(self, on: bool) -> None:
+        self._attr_is_on = on
+        self._spoken.async_set_pause_enabled(self._device_id, on)
