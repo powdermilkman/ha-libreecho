@@ -33,6 +33,7 @@ from .const import (
     CONF_HOUSEHOLD_CALENDARS,
     CONF_LOCATION_ENTITY,
     CONF_RESEARCH_MODEL,
+    CONF_VISION_MODEL,
     CONF_STT_ENTITY,
     DOMAIN,
     SUBENTRY_MUSIC_FOLLOW,
@@ -103,7 +104,8 @@ class LibreEchoOptionsFlow(OptionsFlow):
         if user_input is not None:
             if any(
                 user_input.get(k) in ours
-                for k in (CONF_STT_ENTITY, CONF_AGENT, CONF_ADMIN_AGENT, CONF_RESEARCH_MODEL, CONF_BACKGROUND_MODEL)
+                for k in (CONF_STT_ENTITY, CONF_AGENT, CONF_ADMIN_AGENT, CONF_RESEARCH_MODEL, CONF_BACKGROUND_MODEL,
+                          CONF_VISION_MODEL)
             ):
                 errors["base"] = "not_ours"
             else:
@@ -138,6 +140,12 @@ class LibreEchoOptionsFlow(OptionsFlow):
                     selector.EntitySelectorConfig(
                         domain=["ai_task", "conversation"], exclude_entities=list(ours)
                     )
+                ),
+                vol.Optional(
+                    CONF_VISION_MODEL,
+                    description={"suggested_value": options.get(CONF_VISION_MODEL)},
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="ai_task", exclude_entities=list(ours))
                 ),
                 vol.Optional(
                     CONF_HOUSEHOLD_CALENDARS,

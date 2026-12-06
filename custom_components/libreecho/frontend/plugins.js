@@ -7,7 +7,7 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const hass = () => (window.frameElement && window.frameElement.hass) || null;
-  const ROLE = { voice: 'Voice requests', research: 'Research', background: 'Background work' };
+  const ROLE = { voice: 'Voice requests', research: 'Research', background: 'Background work', vision: 'Looking at pictures' };
   const CAN = { speak: 'speak', sound: 'Echo sounds', sound_url: 'play audio', glow: 'glow', sleep_timer: 'sleep timer', whisper: 'whisper' };
 
   function el(tag, props, children) {

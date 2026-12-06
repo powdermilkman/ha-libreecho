@@ -5,8 +5,9 @@ from __future__ import annotations
 from .audiobooks import AudiobooksPlugin
 from .browser import BrowserPlugin
 from .calendar import CalendarPlugin
+from .cameras import CamerasPlugin
 from .memory import MemoryPlugin
 
 
 def builtin_plugins() -> list:
-    return [AudiobooksPlugin(), BrowserPlugin(), CalendarPlugin(), MemoryPlugin()]
+    return [AudiobooksPlugin(), BrowserPlugin(), CalendarPlugin(), CamerasPlugin(), MemoryPlugin()]
