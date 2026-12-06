@@ -77,7 +77,7 @@
     "step": {
       "init": {
         "title": "Voice ID",
-        "description": "Voice ID works out who is speaking to an Echo. Pick the speech-to-text engine and the conversation agent you normally use; LibreEcho adds a \"Voice ID speech-to-text\" engine and a \"Speaker-aware assistant\" agent that pass everything on to them. Then choose those two in your Echos' Assist pipeline, and turn voice ID on in the Voices page. Research and background models are optional: research handles questions that take several steps, background handles work nobody is waiting for (best a cheap or local model). If they are empty, they use the agent above.",
+        "description": "Voice ID works out who is speaking to an Echo. Pick the speech-to-text engine and the conversation agent you normally use; LibreEcho adds a \"Voice ID speech-to-text\" engine and a \"Speaker-aware assistant\" agent that pass everything on to them. Then choose those two in your Echos' Assist pipeline, and turn voice ID on in the Voices page. Research and background models are optional: research handles questions that take several steps or real thinking (the conversation agent hands hard questions to it), background handles work nobody is waiting for (best a cheap or local model). If they are empty, they use the agent above.",
         "data": {
           "stt_entity_id": "Speech-to-text engine",
           "agent_id": "Conversation agent",

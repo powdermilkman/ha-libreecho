@@ -2,8 +2,9 @@
 
 - **voice**: every spoken request. This is the agent the Speaker-aware
   assistant wraps (the integration's "Conversation agent" option).
-- **research**: questions that take several steps or the browser. Answers
-  usually arrive later, as a notification.
+- **research**: questions that take several steps, real thinking, or the
+  browser; the voice model hands hard questions here (builtin/expert.py).
+  Slow answers arrive later, as a notification.
 - **background**: work nobody is waiting for, such as picking out memories.
   Best a cheap or local model.
 - **vision**: looking at pictures, such as camera snapshots. Must be an AI
