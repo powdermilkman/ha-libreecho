@@ -1,6 +1,7 @@
 """"Music follows <name>" switches, one per Music follow sub-entry, and a
 "Music visuals off for audiobooks" switch on each Echo and a "Pause audiobooks
-while listening" switch on each voice device."""
+while listening" switch on each voice device, and a "Wake word updates" switch
+on each Echo while a wake word trainer is set."""
 
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ from .adapters import EchoAdapter, async_get_adapter, async_get_voice_devices
 from .const import DOMAIN, SUBENTRY_MUSIC_FOLLOW
 from .music_follow import MusicFollow
 from .spoken_audio import SpokenAudio
+from .wake_trainer import WakeTrainer
 
 
 async def async_setup_entry(
@@ -34,6 +36,7 @@ async def async_setup_entry(
             )
 
     spoken: SpokenAudio = hass.data[DOMAIN]["spoken_audio"]
+    trainer: WakeTrainer | None = hass.data[DOMAIN].get("wake_trainer")
     added: set[str] = set()
 
     @callback
@@ -47,6 +50,8 @@ async def async_setup_entry(
             new.append(PauseBooksSwitch(spoken, device))
             if isinstance(adapter, EchoAdapter):
                 new.append(SpokenAudioSwitch(spoken, device))
+                if trainer is not None:
+                    new.append(WakeWordUpdatesSwitch(trainer, device))
         if new:
             async_add_entities(new)
 
@@ -139,3 +144,36 @@ class PauseBooksSwitch(SpokenAudioSwitch):
     def _set(self, on: bool) -> None:
         self._attr_is_on = on
         self._spoken.async_set_pause_enabled(self._device_id, on)
+
+
+class WakeWordUpdatesSwitch(RestoreEntity, SwitchEntity):
+    """Whether new versions from the wake word trainer are installed on this Echo. On until turned off."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "wake_word_updates"
+    _attr_icon = "mdi:account-voice"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, trainer: WakeTrainer, device: dr.DeviceEntry) -> None:
+        self._trainer = trainer
+        self._device_id = device.id
+        self._attr_unique_id = f"{device.id}-wake_word_updates"
+        self.device_entry = device
+        self._attr_is_on = True
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_state()
+        self._set(last is None or last.state == STATE_ON)
+
+    def _set(self, on: bool) -> None:
+        self._attr_is_on = on
+        self._trainer.async_set_enabled(self._device_id, on)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self._set(True)
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self._set(False)
+        self.async_write_ha_state()

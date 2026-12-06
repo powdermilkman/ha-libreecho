@@ -86,3 +86,7 @@ CONF_HOUSEHOLD_CALENDARS: Final = "household_calendars"
 # Supervisor discovery, or set by hand in the options.
 CONF_BROWSER_URL: Final = "browser_url"
 CONF_BROWSER_TOKEN: Final = "browser_token"
+# A microWakeWord trainer (wake_trainer.py) whose new versions of a word are
+# installed on the Echos; the word defaults to the trainer's auto-train word.
+CONF_WAKE_TRAINER_URL: Final = "wake_trainer_url"
+CONF_WAKE_TRAINER_WORD: Final = "wake_trainer_word"

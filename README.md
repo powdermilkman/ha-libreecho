@@ -328,6 +328,29 @@ Saying "stop", pressing the Action button, or a minute of silence on both ends h
 Needs LibreEcho firmware with calls (the `intercom_start` action and the call state
 sensor); older firmware gets "needs a firmware update for calls".
 
+## Wake word updates from a trainer
+
+Point the integration at a microWakeWord trainer such as
+[Tater's](https://github.com/TaterTotterson/microWakeWord-Trainer-Nvidia-Docker)
+(Configure, **Wake word trainer address**, for example
+`http://192.168.1.127:8789`). Each Echo sends its wake clips straight to the
+trainer (Privacy, Upload server on the Echo), the trainer's auto-train mode
+makes new versions from them, and the integration installs each new version:
+
+- Every 10 minutes it reads the trainer's catalog for the word (the trainer's
+  auto-train word, or **Wake word to keep up to date**) and downloads the
+  model once to learn its SHA-256.
+- A new version goes to every Echo whose **Wake word updates** switch is on
+  (on by default): the Echo fetches it from the trainer itself (ESPHome action
+  `install_wake_model`), checks it, and it becomes the Echo's wake word in
+  Home Assistant's wake word list. Older versions are removed, except the one
+  just replaced, so you can go back by picking it in that list.
+- A version is installed once per Echo; a word you pick by hand stays until
+  the trainer publishes something newer. The trainer's address in its links
+  is replaced by the one set here, so a trainer in Docker works.
+
+Needs Echo firmware with `install_wake_model` (LibreEcho-UI, keys 192-194).
+
 ## Development
 
 ```sh
