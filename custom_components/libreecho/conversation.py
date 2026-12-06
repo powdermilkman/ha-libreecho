@@ -7,7 +7,9 @@ speaking is Austin ..."), from the People layer (people.py), then returns that
 agent's reply unchanged. Agents
 that ignore the extra prompt still work; the Echo's Speaker sensor and the
 ``libreecho_speaker`` event carry the same answer. Reminders left for the
-recognised person are added to the end of the reply (reminders.py).
+recognised person are added to the end of the reply (reminders.py). It also
+names the asking device's Music Assistant player (media.py), so music requests
+go there and not to the Echo's own ESPHome player.
 
 Voice satellites aren't signed in, so their requests belong to no user and
 Home Assistant's admin-only "Home Assistant" tool set fails on them (and takes
@@ -32,6 +34,7 @@ from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import CONF_ADMIN_AGENT, CONF_AGENT, DOMAIN
+from .media import media_prompt_line
 from .people import People, Turn
 from .reminders import async_deliver
 
@@ -109,6 +112,13 @@ class SpeakerAwareAgent(conversation.ConversationEntity):
             _LOGGER.exception("Working out who is speaking failed; answering without it")
             turn = Turn(user_input.device_id, user_input.text)
         line = people.prompt_line(turn)
+        try:
+            media = media_prompt_line(self.hass, user_input.device_id)
+        except Exception:
+            _LOGGER.exception("Finding this device's music player failed")
+            media = ""
+        if media:
+            line = f"{line}\n\n{media}"
         host = self.hass.data[DOMAIN].get("plugins")
         if host is not None:
             try:

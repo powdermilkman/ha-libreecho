@@ -18,6 +18,24 @@ from .test_plugins import tools_for, unwrap
 from .test_voice_id import voice_id  # noqa: F401
 
 USERS = {"austin"}
+STARTS = {"on": True}  # whether the fake player starts when asked to play
+
+
+def ma_player(hass, entry, uid, device_name, state="idle", area_id=None):
+    """Another Music Assistant player, as a replaced one is left behind."""
+    if entry is None:
+        entry = MockConfigEntry(domain="music_assistant")
+        entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("music_assistant", uid)}, name=device_name,
+    )
+    if area_id:
+        dr.async_get(hass).async_update_device(device.id, area_id=area_id)
+    player = er.async_get(hass).async_get_or_create(
+        "media_player", "music_assistant", uid, config_entry=entry, device_id=device.id
+    )
+    hass.states.async_set(player.entity_id, state, {"friendly_name": device_name})
+    return player.entity_id
 
 
 def music_assistant(hass, device_name):
@@ -30,6 +48,7 @@ def music_assistant(hass, device_name):
     player = er.async_get(hass).async_get_or_create(
         "media_player", "music_assistant", "up9cdd921a", config_entry=entry, device_id=device.id
     )
+    hass.states.async_set(player.entity_id, "idle", {"friendly_name": device_name})
     calls: list = []
 
     def check(call: ServiceCall) -> None:
@@ -51,6 +70,8 @@ def music_assistant(hass, device_name):
     async def play_media(call: ServiceCall):
         check(call)
         calls.append(("play_media", dict(call.data)))
+        if STARTS["on"]:
+            hass.states.async_set(call.data["entity_id"], "playing", {"friendly_name": "player"})
 
     hass.services.async_register("music_assistant", "get_library", get_library, supports_response=SupportsResponse.ONLY)
     hass.services.async_register("music_assistant", "search", search, supports_response=SupportsResponse.ONLY)
@@ -131,3 +152,58 @@ async def test_no_tools_without_music_assistant(hass, household):
     tools = await tools_for(hass, household.echo.device_id)
     assert not any(name.startswith("libreecho__audiobooks") for name in tools)
     assert "audiobooks" in hass.data[DOMAIN]["plugins"].running
+
+
+async def test_skips_a_replaced_player_that_is_unavailable(hass, household, ma):
+    echo = dr.async_get(hass).async_get(household.echo.device_id)
+    # Music Assistant's old player for the same Echo, kept with the same name,
+    # registered first so only its being unavailable can pass it over.
+    old = ma_player(hass, None, "up662212b6", echo.name, state="unavailable")
+    _, player, calls = ma(echo.name)
+    assert old != player
+    await ask(hass, "play my audiobook", household, 1000)
+    result = await run(hass, household.echo.device_id, "play")
+    assert result["player"] == player
+    assert calls[-1][1]["entity_id"] == player
+
+
+async def test_says_so_when_the_player_does_not_start(hass, household, ma, monkeypatch):
+    from custom_components.libreecho.builtin import audiobooks  # noqa: PLC0415
+
+    monkeypatch.setattr(audiobooks, "START_TIMEOUT", 0.3)
+    echo = dr.async_get(hass).async_get(household.echo.device_id)
+    _, player, _ = ma(echo.name)
+    await ask(hass, "play my audiobook", household, 1000)
+    STARTS["on"] = False
+    try:
+        result = await run(hass, household.echo.device_id, "play")
+    finally:
+        STARTS["on"] = True
+    assert "did not start" in result["error"]
+
+
+async def test_says_so_when_the_only_player_is_unavailable(hass, household, ma):
+    echo = dr.async_get(hass).async_get(household.echo.device_id)
+    _, player, calls = ma(echo.name)
+    hass.states.async_set(player, "unavailable")
+    await ask(hass, "play my audiobook", household, 1000)
+    result = await run(hass, household.echo.device_id, "play")
+    assert "unavailable" in result["error"]
+    assert not any(c[0] == "play_media" for c in calls)
+
+
+async def test_the_agent_is_told_which_player_is_this_device(hass, household, ma):
+    echo = dr.async_get(hass).async_get(household.echo.device_id)
+    entry, player, _ = ma("Bedroom Echo")
+    ma_player(hass, entry, "up662212b6", "Bedroom Echo", state="unavailable")
+    if echo.name.casefold().replace(" ", "") != "bedroomecho":
+        dr.async_get(hass).async_update_device(echo.id, name_by_user="bedroom echo")
+    await ask(hass, "play some music by 311", household, 1000)
+    prompt = household.agent.inputs[-1].extra_system_prompt
+    assert 'player_name "Bedroom Echo"' in prompt
+    assert prompt.startswith("The person speaking is Austin")
+
+
+async def test_no_player_line_without_a_music_assistant_player(hass, household):
+    await ask(hass, "play some music", household, 1000)
+    assert "player_name" not in household.agent.inputs[-1].extra_system_prompt
