@@ -171,7 +171,7 @@
     error('');
     try {
       const res = await hass().callApi('POST', 'tts_get_url', { engine_id: state.setup.tts_entity_id, message: 'Hi ' + p.spoken_name + ', this is how I say your name.', cache: false });
-      await new Audio(res.url || res.path).play();
+      await new Audio(res.path || res.url).play();
     } catch (e) {
       error((e && (e.body && e.body.message || e.message)) || 'Text-to-speech failed');
     }
