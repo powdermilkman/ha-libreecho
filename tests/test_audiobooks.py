@@ -14,7 +14,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.libreecho.const import DOMAIN
 
 from .test_people import ask, household  # noqa: F401
-from .test_plugins import tools_for
+from .test_plugins import tools_for, unwrap
 from .test_voice_id import voice_id  # noqa: F401
 
 USERS = {"austin"}
@@ -76,12 +76,12 @@ def ma(hass):
 async def run(hass, device_id, name, args=None):
     tools = await tools_for(hass, device_id)
     tool = tools[f"libreecho__audiobooks_{name}"]
-    return await tool.async_call(
+    return unwrap(await tool.async_call(
         hass,
         llm.ToolInput(tool_name=tool.name, tool_args=args or {}),
         llm.LLMContext(platform="test", context=Context(), language="en",
                        assistant="conversation", device_id=device_id),
-    )
+    ))
 
 
 async def test_resumes_the_speakers_own_book_on_the_matching_player(hass, household, ma):

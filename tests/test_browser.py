@@ -17,7 +17,7 @@ from custom_components.libreecho.const import (
 )
 
 from .test_people import ask, household  # noqa: F401
-from .test_plugins import tools_for
+from .test_plugins import tools_for, unwrap
 from .test_voice_id import voice_id, ws  # noqa: F401
 
 API = "http://addon-libreecho-browser:8100"
@@ -165,12 +165,12 @@ async def call_browser(hass, vid, name, args, context=None):
 
     tools = await tools_for(hass, vid.echo.device_id)
     tool = tools[f"libreecho__browser_{name}"]
-    return await tool.async_call(
+    return unwrap(await tool.async_call(
         hass,
         llm.ToolInput(tool_name=tool.name, tool_args=args),
         llm.LLMContext(platform="test", context=context or Context(), language="en",
                        assistant="conversation", device_id=vid.echo.device_id),
-    )
+    ))
 
 
 PAGE = {

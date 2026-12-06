@@ -30,6 +30,10 @@ speak, play a sound, glow, ask a model by role, and look up people. Do not
 disturb, whisper mode and input limits are applied there, for every plugin
 alike, and it works the same on Echos and on other Assist satellites.
 
+A tool's ``async_run`` returns a ``ToolResult`` (re-exported here, or use
+``tool_result``). A plain dict still works: LibreEcho wraps it, and marks it as
+an error when it has an ``"error"`` key, so the model is told the call failed.
+
 Within API version 1 things are only added. A plugin written for a newer
 version than the installed LibreEcho is not loaded, and Repairs says so.
 """
@@ -42,6 +46,11 @@ from typing import TYPE_CHECKING, Any, Final
 from homeassistant.helpers import llm
 from homeassistant.util.json import JsonObjectType
 
+try:
+    from homeassistant.helpers.llm import ToolResult
+except ImportError:  # Home Assistant before ToolResult: tools return the dict itself
+    ToolResult = None  # type: ignore[assignment,misc]
+
 if TYPE_CHECKING:
     from homeassistant.components.conversation import ConversationResult
     from homeassistant.core import HomeAssistant
@@ -51,6 +60,20 @@ if TYPE_CHECKING:
 
 PLUGIN_API_VERSION: Final = 1
 PLUGIN_API_STATUS: Final = "experimental"
+
+
+def tool_result(result: Any, *, error: bool | None = None) -> Any:
+    """``result`` as a ToolResult, for Home Assistant's tool calls.
+
+    A ToolResult passes through unchanged. A dict becomes one, marked as an
+    error when it has an ``"error"`` key unless ``error`` says otherwise. On a
+    Home Assistant without ToolResult the dict is given back as it is.
+    """
+    if ToolResult is None or isinstance(result, ToolResult):
+        return result
+    if error is None:
+        error = isinstance(result, dict) and "error" in result
+    return ToolResult(data=result, error=error)
 
 
 @dataclass
@@ -144,13 +167,13 @@ class PluginTool(llm.Tool):
 
     async def async_call(
         self, hass: HomeAssistant, tool_input: llm.ToolInput, llm_context: llm.LLMContext
-    ) -> JsonObjectType:
+    ) -> ToolResult | JsonObjectType:
         turn = self.plugin.api.people.current(llm_context.device_id)
-        return await self.async_run(turn, tool_input.tool_args, llm_context)
+        return tool_result(await self.async_run(turn, tool_input.tool_args, llm_context))
 
     async def async_run(
         self, turn: Turn | None, args: dict[str, Any], llm_context: llm.LLMContext
-    ) -> JsonObjectType:
+    ) -> ToolResult | JsonObjectType:
         raise NotImplementedError
 
 
@@ -162,4 +185,6 @@ __all__ = [
     "PanelTab",
     "PersonField",
     "PluginTool",
+    "ToolResult",
+    "tool_result",
 ]

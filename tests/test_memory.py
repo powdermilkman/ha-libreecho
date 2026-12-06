@@ -10,7 +10,7 @@ from custom_components.libreecho.builtin import memory as memory_module
 from custom_components.libreecho.const import DOMAIN
 
 from .test_people import ask, household, prompt  # noqa: F401
-from .test_plugins import tools_for
+from .test_plugins import tools_for, unwrap
 from .test_voice_id import voice_id, ws  # noqa: F401
 
 
@@ -21,12 +21,12 @@ def plugin(hass):
 async def call(hass, device_id, name, args):
     tools = await tools_for(hass, device_id)
     tool = tools[f"libreecho__memory_{name}"]
-    return await tool.async_call(
+    return unwrap(await tool.async_call(
         hass,
         llm.ToolInput(tool_name=tool.name, tool_args=args),
         llm.LLMContext(platform="test", context=Context(), language="en",
                        assistant="conversation", device_id=device_id),
-    )
+    ))
 
 
 async def test_remember_reaches_the_prompt_and_forget_removes_it(hass, household):

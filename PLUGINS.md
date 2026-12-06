@@ -48,6 +48,13 @@ async def async_get_plugin(hass):
     return MyPlugin()
 ```
 
+A tool's `async_run` may return a plain dict, as above, or a Home Assistant `ToolResult`
+(`from custom_components.libreecho.plugins import ToolResult`). LibreEcho hands Home
+Assistant a `ToolResult` either way (returning bare dicts from tools is deprecated in
+Home Assistant and stops working in 2027.11), and marks a dict with an `"error"` key as
+a failed call so the model is told. Return `ToolResult(data=..., error=...)` yourself to
+choose differently.
+
 ## What a plugin gets
 
 - **`turn`** (for tools, context and after-turn work): `device_id`, `area_id`, `text`,

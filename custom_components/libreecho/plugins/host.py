@@ -15,7 +15,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.json import JsonObjectType
 
 from ..const import DOMAIN
-from . import PLUGIN_API_VERSION, ContextLine, LibreEchoPlugin
+from . import PLUGIN_API_VERSION, ContextLine, LibreEchoPlugin, ToolResult, tool_result
 from .api import LibreEchoAPI
 
 if TYPE_CHECKING:
@@ -275,5 +275,6 @@ class _Named(llm.Tool):
 
     async def async_call(
         self, hass: HomeAssistant, tool_input: llm.ToolInput, llm_context: llm.LLMContext
-    ) -> JsonObjectType:
-        return await self._tool.async_call(hass, tool_input, llm_context)
+    ) -> ToolResult | JsonObjectType:
+        # Plugin tools that are not PluginTools may still hand back a dict.
+        return tool_result(await self._tool.async_call(hass, tool_input, llm_context))
