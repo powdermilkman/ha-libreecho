@@ -54,6 +54,7 @@ PLATFORMS = [
     Platform.SENSOR,
     Platform.STT,
     Platform.SWITCH,
+    Platform.TTS,
 ]
 CLEAN_INTERVAL = timedelta(hours=1)
 

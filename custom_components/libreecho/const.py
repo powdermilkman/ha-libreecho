@@ -56,6 +56,8 @@ STATIC_URL: Final = "/libreecho_static"
 # Options: the engines voice ID wraps.
 CONF_STT_ENTITY: Final = "stt_entity_id"
 CONF_AGENT: Final = "agent_id"
+# The text-to-speech engine the "Names said right" engine wraps (pronounce.py).
+CONF_TTS_ENTITY: Final = "tts_entity_id"
 
 ISSUE_CHOOSE_ROOM: Final = "choose_room"
 ISSUE_UNKNOWN_ROOM: Final = "unknown_room"

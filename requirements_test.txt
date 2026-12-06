@@ -6,3 +6,6 @@ home-assistant-intents==2026.10.6
 # Reference implementations the speaker model tests compare against
 kaldi-native-fbank==1.23.3
 onnxruntime==1.32.0
+# Home Assistant's text-to-speech component, which the name-pronunciation engine wraps
+ha-ffmpeg==3.2.2
+mutagen==1.48.1

@@ -21,6 +21,7 @@ import homeassistant.helpers.config_validation as cv
 
 from .const import DOMAIN
 from .people import CONFIDENCES, REPLY_STYLES, People
+from .pronounce import PRONUNCIATION_MAX, spoken_name
 from .reminders import JOINERS, MESSAGE_MAX, ReminderStore
 from .speaker.embedder import MODEL_ID
 from .speaker.manager import SpeakerID
@@ -129,6 +130,8 @@ def ws_state(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
                     "guest": p.guest,
                     "call_name": p.call_name,
                     "reply_style": p.reply_style,
+                    "pronunciation": p.pronunciation,
+                    "spoken_name": spoken_name(p),
                     "last_heard": _people(hass).last_heard.get(p.id),
                     "clips": counts.get(p.id, 0),
                     "reminders": [
@@ -212,6 +215,9 @@ def ws_label(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
         vol.Optional("guest"): cv.boolean,
         vol.Optional("call_name"): vol.Any(None, vol.All(str, vol.Strip, vol.Length(max=64))),
         vol.Optional("reply_style"): vol.In(REPLY_STYLES),
+        vol.Optional("pronunciation"): vol.Any(
+            None, vol.All(str, vol.Strip, vol.Length(max=PRONUNCIATION_MAX))
+        ),
     }
 )
 @callback
@@ -223,11 +229,12 @@ def ws_update_person(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         return
     changes = {
         k: msg[k]
-        for k in ("name", "person_entity_id", "guest", "call_name", "reply_style")
+        for k in ("name", "person_entity_id", "guest", "call_name", "reply_style", "pronunciation")
         if k in msg
     }
-    if changes.get("call_name") == "":
-        changes["call_name"] = None
+    for key in ("call_name", "pronunciation"):
+        if changes.get(key) == "":
+            changes[key] = None
     store.update_person(msg["person_id"], **changes)
     _people(hass).async_people_changed()
     connection.send_result(msg["id"])
