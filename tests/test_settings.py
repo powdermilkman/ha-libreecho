@@ -366,6 +366,15 @@ async def test_entities_are_found_by_object_id(hass, house, setup_integration):
     assert found["do_not_disturb_start"] == a.entities["do_not_disturb_start"]
 
 
+def test_every_setting_says_what_it_does():
+    from custom_components.libreecho.options import OPTIONS
+    from custom_components.libreecho.settings import HELP, SETTINGS
+
+    assert {s.id for s in SETTINGS} == set(HELP)
+    assert all(HELP[s.id].strip() for s in SETTINGS)
+    assert all(o.help.strip() for o in OPTIONS)
+
+
 async def test_restart_for_updates_follows_the_household(hass, house, setup_integration):
     a = await house.add("echo-a", "02:00:00:00:0a:01")
     b = await house.add("echo-b", "02:00:00:00:0a:02")

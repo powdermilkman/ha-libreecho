@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "LibreEcho",
-        "description": "Adds room sync, setup prompts and the Room EQ page for every LibreEcho Echo you have added with the ESPHome integration. Nothing else needs setting up."
+        "description": "Adds room sync, setup prompts and the LibreEcho sidebar entry for every LibreEcho Echo you have added with the ESPHome integration. Everything else is set on the Settings tab of the LibreEcho sidebar entry."
       },
       "hassio_confirm": {
         "title": "LibreEcho Browser found",
@@ -71,39 +71,6 @@
     "plugin_api": {
       "title": "The {name} plugin needs a newer LibreEcho",
       "description": "{name} was written for LibreEcho plugin API {needs}, and this LibreEcho has {has}. Update LibreEcho in HACS; until then the plugin stays off."
-    }
-  },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Voice ID",
-        "description": "Voice ID works out who is speaking to an Echo. Pick the speech-to-text engine and the conversation agent you normally use; LibreEcho adds a \"Voice ID speech-to-text\" engine and a \"Speaker-aware assistant\" agent that pass everything on to them. Then choose those two in your Echos' Assist pipeline, and turn voice ID on in the Voices page. Research and background models are optional: research handles questions that take several steps or real thinking (the conversation agent hands hard questions to it), background handles work nobody is waiting for (best a cheap or local model). If they are empty, they use the agent above.",
-        "data": {
-          "stt_entity_id": "Speech-to-text engine",
-          "tts_entity_id": "Text-to-speech engine (for saying names right)",
-          "agent_id": "Conversation agent",
-          "research_model": "Research model (conversation agent)",
-          "admin_agent_id": "Agent for administrators (may use the Home Assistant tool set)",
-          "background_model": "Background model (AI Task or conversation entity)",
-          "vision_model": "Vision model (AI Task entity that can see pictures)",
-          "household_calendars": "Household calendars (events become notifications)",
-          "browser_url": "Browser add-on address (only without Home Assistant OS)",
-          "browser_token": "Browser add-on token",
-          "wake_trainer_url": "Wake word trainer address",
-          "wake_trainer_word": "Wake word to keep up to date"
-        },
-        "data_description": {
-          "tts_entity_id": "Optional. Adds a \"Names said right\" text-to-speech engine that passes everything to this one, saying each person's name the way it's spelled under \"Say it as\" on the Voices page. Choose it as the text-to-speech engine of your voice assistant.",
-          "admin_agent_id": "Used only when voice ID is sure the speaker is a person linked to an administrator account; the request then runs as that account, so the admin-only \"Home Assistant\" tool set works by voice. Everyone else gets the conversation agent above, which should have Device control only.",
-          "vision_model": "Describes camera snapshots when someone asks what a camera sees. Pick an AI Task entity whose model takes images (for example Claude, Gemini or GPT). Snapshots go only to this model and are deleted straight after.",
-          "browser_url": "On Home Assistant OS the LibreEcho Browser add-on is found by itself; leave this empty.",
-          "wake_trainer_url": "A microWakeWord trainer such as Tater's, for example http://192.168.1.127:8789. Each new version it trains is installed on every Echo whose \"Wake word updates\" switch is on, and becomes its wake word. Send the Echos' clips to the same address (Privacy, Upload server on each Echo).",
-          "wake_trainer_word": "Optional, for example \"Hey Subtlety\". Empty follows the trainer's auto-train word."
-        }
-      }
-    },
-    "error": {
-      "not_ours": "Pick your usual engine or agent, not LibreEcho's own."
     }
   },
   "entity": {

@@ -27,6 +27,7 @@ from .inbox import Inbox
 from .inbox_intents import INTENT_READ_INBOX, ReadInboxIntent
 from .intercom import async_setup_intercom, async_unload_intercom
 from .music_follow import MusicFollow
+from .options import async_setup_options_ws
 from .people import People
 from .people_intents import INTENT_I_AM, IAmIntent
 from .plugins.host import SIGNAL_PLUGINS, PluginHost
@@ -134,6 +135,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
     async_setup_settings_service(hass)
     if not hass.data[DOMAIN].get("settings_ws"):
         async_setup_settings_ws(hass)
+        async_setup_options_ws(hass)
         hass.data[DOMAIN]["settings_ws"] = True
     settings.async_start()
     if not hass.data[DOMAIN].get("plugins_ws"):

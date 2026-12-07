@@ -104,7 +104,6 @@ class Setting:
     options: tuple[str, ...] = ()
     # Firmware ESPHome entities that make the Echo reconnect when changed.
     restarts: bool = False
-    description: str = ""
     # An older object id the same entity had.
     alt: str = ""
 
@@ -115,10 +114,8 @@ EQ_BAND = {"domain": NUMBER, "min": -6.0, "max": 6.0, "step": 0.5, "unit": "dB"}
 
 SETTINGS: tuple[Setting, ...] = (
     # Voice
-    Setting("wake_word", "Wake word", "voice", SWITCH, "wake_word",
-            description="Listen for the wake word at all."),
-    Setting("ha_wake_word", "Wake word phrase", "voice", SELECT, "wake_word", ha_select=True,
-            description="Which wake word to listen for. Echos without that model keep their own."),
+    Setting("wake_word", "Wake word", "voice", SWITCH, "wake_word"),
+    Setting("ha_wake_word", "Wake word phrase", "voice", SELECT, "wake_word", ha_select=True),
     Setting("wake_word_sensitivity", "Wake word sensitivity", "voice", NUMBER, "wake_word_sensitivity",
             min=0, max=100, step=1),
     Setting("stop_word_sensitivity", "Stop word sensitivity", "voice", NUMBER, "stop_word_sensitivity",
@@ -130,8 +127,7 @@ SETTINGS: tuple[Setting, ...] = (
             min=2, max=15, step=1, unit="s"),
     Setting("noise_suppression", "Noise suppression", "voice", SWITCH, "noise_suppression"),
     Setting("reply_volume", "Reply volume", "voice", NUMBER, "reply_volume", min=0, max=100, step=1, unit="%"),
-    Setting("whisper_replies", "Whisper replies", "voice", SWITCH, "whisper_replies",
-            description="Answer a whispered request quietly."),
+    Setting("whisper_replies", "Whisper replies", "voice", SWITCH, "whisper_replies"),
     Setting("whisper_volume", "Whisper volume", "voice", NUMBER, "whisper_volume",
             min=10, max=100, step=1, unit="%"),
     # Sounds
@@ -142,8 +138,7 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("error_tone", "Error tone", "sounds", SWITCH, "error_tone"),
     Setting("button_tones", "Button tones", "sounds", SWITCH, "button_tones"),
     # Audio
-    Setting("ducking_level", "Ducking level", "audio", NUMBER, "ducking_level", min=0, max=100, step=1, unit="%",
-            description="How far music drops while the Echo listens or talks."),
+    Setting("ducking_level", "Ducking level", "audio", NUMBER, "ducking_level", min=0, max=100, step=1, unit="%"),
     Setting("volume_leveling", "Volume leveling", "audio", SWITCH, "volume_leveling"),
     Setting("speaker_boost", "Speaker boost", "audio", SELECT, "speaker_boost", options=("Off", "+3 dB", "+6 dB")),
     Setting("equalizer", "Equalizer", "audio", SELECT, "equalizer", options=EQ_PRESETS),
@@ -182,17 +177,13 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("knock_commands", "Knock commands", "buttons", SWITCH, "knock_commands", restarts=True),
     # Alarms
     Setting("sunrise_alarm_lead", "Sunrise alarm lead", "alarms", NUMBER, "sunrise_alarm_lead",
-            min=0, max=30, step=1, unit="min",
-            description="Minutes the ring brightens before an alarm (0 is off, at least 5 otherwise)."),
+            min=0, max=30, step=1, unit="min"),
     # Updates (firmware keys 238-240)
-    Setting("auto_restart_for_updates", "Restart to finish updates", "updates", SWITCH, "auto_restart_for_updates",
-            description="Restart by itself once an installed update is waiting and the Echo is idle."),
+    Setting("auto_restart_for_updates", "Restart to finish updates", "updates", SWITCH, "auto_restart_for_updates"),
     Setting("auto_restart_when", "Restart when", "updates", SELECT, "auto_restart_when",
-            options=("When idle", "During Do not disturb"),
-            description="During Do not disturb waits for quiet hours as well as idle time."),
+            options=("When idle", "During Do not disturb")),
     Setting("auto_restart_idle_time", "Idle time first", "updates", NUMBER, "auto_restart_idle_time",
-            min=5, max=240, step=1, unit="min",
-            description="How long nothing plays, rings or listens before the restart."),
+            min=5, max=240, step=1, unit="min"),
     # Home Assistant extras (each makes the Echo reconnect when changed)
     Setting("sound_events", "Sound events", "ha", SWITCH, "sound_events", restarts=True),
     Setting("voice_heard_sensor", "Voice heard sensor", "ha", SWITCH, "voice_heard_sensor", restarts=True),
@@ -201,6 +192,78 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("speech_text_sensors", "Speech text sensors", "ha", SWITCH, "speech_text_sensors", restarts=True),
     Setting("bluetooth_proxy", "Bluetooth proxy", "ha", SWITCH, "bluetooth_proxy", restarts=True),
 )
+# What each setting does, shown behind the (?) next to it on the Settings tab.
+HELP: dict[str, str] = {
+    "wake_word": "Listen for the wake word at all. Off, the Echo only listens when you press its Action button.",
+    "ha_wake_word": "Which wake word the Echo listens for. An Echo that has no model for the word picked keeps its own.",
+    "wake_word_sensitivity": "How readily the wake word is heard. Higher catches more quiet or distant requests but wakes "
+                             "by mistake more often.",
+    "stop_word_sensitivity": "How readily \"stop\" is heard while an alarm, timer or reply is playing. Higher stops more "
+                             "easily but may stop by mistake.",
+    "ha_assistant": "The Home Assistant voice assistant (pipeline) the Echo uses: its speech-to-text, conversation "
+                    "agent and voice.",
+    "ha_finished_speaking": "How long a pause Home Assistant waits for before deciding you've finished speaking. "
+                            "Relaxed suits slow speakers; aggressive answers sooner.",
+    "follow-up_listen_time": "After a reply that asks a question, how many seconds the Echo keeps listening for your "
+                             "answer without the wake word.",
+    "noise_suppression": "Cleans background noise (fans, TV hum) out of what the microphones hear before it is sent "
+                         "for speech-to-text.",
+    "reply_volume": "Volume of spoken replies, separate from the music volume.",
+    "whisper_replies": "When you whisper a request, the reply is spoken quietly too, at the whisper volume.",
+    "whisper_volume": "How loud replies to whispered requests are, as a share of the reply volume.",
+    "voice_sounds": "All of the voice tones below at once: off silences every listening and reply tone.",
+    "listen_tone": "A short tone when the Echo starts listening after the wake word.",
+    "follow-up_tone": "A tone when the Echo keeps listening for your answer to its question.",
+    "end_tone": "A tone when the Echo stops listening.",
+    "error_tone": "A tone when a request fails or nothing was heard.",
+    "button_tones": "Clicks when you press the Echo's buttons.",
+    "ducking_level": "How loud music stays while the Echo listens or talks, as a share of its normal volume. "
+                     "Lower is quieter.",
+    "volume_leveling": "Evens out loud and quiet songs and sources so you don't reach for the volume between them.",
+    "speaker_boost": "Extra loudness for the small speaker. Higher boosts can sound harsher at full volume.",
+    "equalizer": "A tone preset. Custom uses the four bands below.",
+    "equalizer_bass": "Low end, the bass. Used only when the equalizer is Custom.",
+    "equalizer_low_mid": "Lower mids: body and warmth. Used only when the equalizer is Custom.",
+    "equalizer_high_mid": "Upper mids: voice clarity and presence. Used only when the equalizer is Custom.",
+    "equalizer_treble": "Highs: sparkle and detail. Used only when the equalizer is Custom.",
+    "led_brightness": "Brightness of the light ring for everything it shows.",
+    "idle_light": "What the ring shows when nothing is happening: nothing, a small indicator, or a steady glow.",
+    "idle_light_auto-off": "Turns the idle light off after this long without activity.",
+    "music_visualizer": "The ring moves with the music while something plays.",
+    "speech-reactive_ring": "The ring glows with the loudness of spoken replies, so you can see the Echo talking.",
+    "speech_style": "How the ring reacts to spoken replies: Glow brightens evenly, Bloom grows from the centre, "
+                    "Drift moves around the ring.",
+    "ring_points_at_talker": "While listening, the ring lights up on the side your voice comes from.",
+    "do_not_disturb_schedule": "Turns do not disturb on and off by itself at the times below every day.",
+    "do_not_disturb_start": "When scheduled do not disturb starts.",
+    "do_not_disturb_end": "When scheduled do not disturb ends.",
+    "ring_while_quiet": "What the light ring does while do not disturb is on.",
+    "quiet_brightness": "Ring brightness while do not disturb is on.",
+    "do_not_disturb_indicator": "A dim mark on the ring while do not disturb is on, so you can tell it is on.",
+    "announcements_during_do_not_disturb": "Let announcements through while do not disturb is on.",
+    "action_button_press": "What a short press of the Action button does.",
+    "action_button_long_press": "What holding the Action button does.",
+    "knock_commands": "Knocking on the Echo works as a command, and each knock pattern shows up in Home "
+                      "Assistant as a Knock event. The Echo reconnects to Home Assistant when this changes.",
+    "sunrise_alarm_lead": "Minutes before an alarm that the ring starts slowly brightening, like a sunrise. 0 is off; "
+                          "otherwise at least 5.",
+    "auto_restart_for_updates": "Restart by itself once an installed update is waiting and the Echo is idle, so "
+                                "the update takes effect without you restarting it.",
+    "auto_restart_when": "When idle restarts at the first idle moment; During Do not disturb also waits for quiet "
+                         "hours.",
+    "auto_restart_idle_time": "How long nothing plays, rings or listens before the restart.",
+    "sound_events": "Recognises sounds such as a smoke alarm, glass breaking or a dog barking and reports them to "
+                    "Home Assistant. The Echo reconnects when this changes.",
+    "voice_heard_sensor": "A binary sensor that turns on when someone talks near the Echo, for presence automations. "
+                          "No audio leaves the Echo.",
+    "room_level_sensor": "A sensor with the room's sound level in dB.",
+    "sound_activity_sensor": "Sensors for how much sound and movement the Echo hears over time, for example while "
+                             "someone sleeps.",
+    "speech_text_sensors": "Text sensors with the last wake word, what was heard and the reply. Off keeps transcripts "
+                           "out of Home Assistant's history.",
+    "bluetooth_proxy": "Lets Home Assistant reach Bluetooth devices near this Echo (sensors, locks, phones for room "
+                       "presence).",
+}
 BY_ID: dict[str, Setting] = {s.id: s for s in SETTINGS}
 # Settings that make the Echo reconnect go last, so the others are not lost.
 SEND_ORDER = {s.id: (s.restarts, i) for i, s in enumerate(SETTINGS)}
@@ -681,7 +744,7 @@ class HouseholdSettings:
         for setting in SETTINGS:
             item: dict[str, Any] = {
                 "id": setting.id, "label": setting.label, "group": setting.group,
-                "type": setting.domain, "unit": setting.unit, "description": setting.description,
+                "type": setting.domain, "unit": setting.unit, "description": HELP.get(setting.id, ""),
                 "min": setting.min, "max": setting.max, "step": setting.step,
                 "options": list(setting.options), "restarts": setting.restarts,
             }
