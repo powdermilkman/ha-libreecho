@@ -30,7 +30,7 @@ import json
 import logging
 import re
 import unicodedata
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
@@ -96,6 +96,26 @@ def rebase(url: str, trainer: str) -> str:
     path = urlsplit(url)
     base = urlsplit(trainer)
     return urlunsplit((base.scheme, base.netloc, path.path, path.query, ""))
+
+
+def version_label(phrase: str, row: dict[str, Any], sha256: str) -> str:
+    """The name Home Assistant shows for one version of the word.
+
+    Home Assistant's wake word list is keyed by this name, so two versions
+    with the same name collide and the selector shows "No wake word". Add
+    when the trainer made it (or the version's hash) to keep each apart.
+    """
+    when = None
+    if isinstance(made := row.get("calibration_generated_at"), str):
+        try:
+            when = datetime.fromisoformat(made.replace("Z", "+00:00"))
+        except ValueError:
+            when = None
+    if when is not None:
+        stamp = f"{when.strftime('%b')} {when.day} {when.strftime('%H:%M')}"
+    else:
+        stamp = sha256[:8]
+    return f"{str(phrase).strip()} ({stamp})"
 
 
 def echo_manifest(manifest: dict[str, Any], name: str) -> str:
@@ -214,7 +234,9 @@ class WakeTrainer:
             model_url = rebase(urljoin(manifest_url, str(manifest["model"])), self.url)
         model, model_url = await self._get_final(model_url)
         model_url = rebase(model_url, self.url)
-        return word, manifest, model_url, hashlib.sha256(model).hexdigest()
+        sha = hashlib.sha256(model).hexdigest()
+        manifest = {**manifest, "wake_word": version_label(manifest.get("wake_word") or word, row, sha)}
+        return word, manifest, model_url, sha
 
     # -- the Echos -------------------------------------------------------------
 
