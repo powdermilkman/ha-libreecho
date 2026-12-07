@@ -24,6 +24,9 @@ DEFAULTS: dict[str, Any] = {
     "do_not_disturb_start": "22:00:00",
     "bluetooth_proxy": False,
     "ha_wake_word": "Okay Nabu",
+    "auto_restart_for_updates": True,
+    "auto_restart_when": "During Do not disturb",
+    "auto_restart_idle_time": 30.0,
 }
 STATES = {True: "on", False: "off"}
 
@@ -361,6 +364,21 @@ async def test_entities_are_found_by_object_id(hass, house, setup_integration):
     assert found["ring_while_quiet"] == old.entity_id
     assert found["ha_wake_word"] == a.entities["ha_wake_word"]
     assert found["do_not_disturb_start"] == a.entities["do_not_disturb_start"]
+
+
+async def test_restart_for_updates_follows_the_household(hass, house, setup_integration):
+    a = await house.add("echo-a", "02:00:00:00:0a:01")
+    b = await house.add("echo-b", "02:00:00:00:0a:02")
+    await setup_integration()
+    await settle(hass)
+    assert BY_ID["auto_restart_when"].options == ("When idle", "During Do not disturb")
+    sync(hass).async_set_household("auto_restart_when", "When idle")
+    sync(hass).async_set_household("auto_restart_idle_time", 15)
+    await settle(hass)
+    for echo in (a, b):
+        assert ("auto_restart_when", "When idle") in echo.calls
+        assert ("auto_restart_idle_time", 15.0) in echo.calls
+        assert echo.value("auto_restart_when") == "When idle"
 
 
 async def test_music_style_is_a_household_setting(hass, house, setup_integration):
