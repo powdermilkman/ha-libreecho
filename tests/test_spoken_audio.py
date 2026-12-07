@@ -207,3 +207,29 @@ async def test_podcast_url_on_the_echos_own_player(hass, echoes, setup_integrati
     hass.states.async_set(own, "playing", {"media_content_id": "https://feeds.example.com/podcast/ep12.mp3"})
     await hass.async_block_till_done()
     assert calls == [False, True]
+
+
+async def test_resumes_when_music_assistant_reports_idle_after_the_pause(hass, echoes, setup_integration):
+    # Music Assistant's Sendspin player goes "idle", not "paused", when paused.
+    _echo, sat, player, calls = await kitchen_reading(hass, echoes, setup_integration)
+
+    @callback
+    def pause_to_idle(call: ServiceCall) -> None:
+        calls.append((call.service, call.data["entity_id"]))
+        hass.states.async_set(player, "idle", dict(hass.states.get(player).attributes))
+
+    hass.services.async_register("media_player", "media_pause", pause_to_idle)
+    await request(hass, sat)
+    assert calls == [("media_pause", player), ("media_play", player)]
+    assert hass.states.get(player).state == "playing"
+
+
+async def test_not_resumed_when_something_else_was_loaded(hass, echoes, setup_integration):
+    _echo, sat, player, calls = await kitchen_reading(hass, echoes, setup_integration)
+
+    async def other_book():
+        # Loaded by Music Assistant itself, so no media_player call is seen.
+        hass.states.async_set(player, "idle", {**BOOK, "media_content_id": "library://audiobook/7"})
+
+    await request(hass, sat, other_book)
+    assert calls == [("media_pause", player)]
