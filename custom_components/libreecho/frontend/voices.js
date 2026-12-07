@@ -75,7 +75,7 @@
     const chosen = c.stt_chosen && c.agent_chosen;
     list.append(checkLine(chosen, chosen
       ? ['Your usual speech-to-text engine and conversation agent are chosen in LibreEcho.']
-      : ['Choose your usual ', c.stt_chosen ? '' : 'speech-to-text engine', c.stt_chosen || c.agent_chosen ? '' : ' and ', c.agent_chosen ? '' : 'conversation agent', ' in ', link('LibreEcho, Configure', '/config/integrations/integration/libreecho'), '. That adds "Voice ID speech-to-text" and "Speaker-aware assistant".']));
+      : ['Choose your usual ', c.stt_chosen ? '' : 'speech-to-text engine', c.stt_chosen || c.agent_chosen ? '' : ' and ', c.agent_chosen ? '' : 'conversation agent', ' in ', link('Settings → LibreEcho', '/libreecho#settings'), '. That adds "Voice ID speech-to-text" and "Speaker-aware assistant".']));
     if (!c.echoes.length) list.append(checkLine(false, ['No Echo found. Add your Echo with the ESPHome integration.']));
     for (const e of c.echoes) {
       const where = e.pipeline ? 'the "' + e.pipeline + '" assistant' + (e.preferred ? ' (your preferred one)' : '') : 'no assistant';
@@ -160,7 +160,7 @@
     const c = state.setup;
     if (!c) return '';
     if (!c.tts_chosen) {
-      return el('p', { className: 'v-error' }, ['To use this, choose your usual text-to-speech engine in ', link('LibreEcho, Configure', '/config/integrations/integration/libreecho'), ', then "Names said right" as the text-to-speech of your voice assistant.']);
+      return el('p', { className: 'v-error' }, ['To use this, choose your usual text-to-speech engine in ', link('Settings → LibreEcho', '/libreecho#settings'), ', then "Names said right" as the text-to-speech of your voice assistant.']);
     }
     const missing = (c.echoes || []).filter(e => !e.uses_tts).map(e => e.pipeline ? '"' + e.pipeline + '"' : e.name);
     if (!missing.length) return '';
@@ -170,7 +170,13 @@
   async function hearName(p) {
     error('');
     try {
-      const res = await hass().callApi('POST', 'tts_get_url', { engine_id: state.setup.tts_entity_id, message: 'Hi ' + p.spoken_name + ', this is how I say your name.', cache: false });
+      // The default assistant's engine, language and voice, so it sounds like replies do.
+      const h = state.setup.hear;
+      const name = h.respells ? p.spoken_name : (p.pronunciation || p.spoken_name);
+      const body = { engine_id: h.engine_id, message: 'Hi ' + name + ', this is how I say your name.', cache: false };
+      if (h.language) body.language = h.language;
+      if (h.voice) body.options = { voice: h.voice };
+      const res = await hass().callApi('POST', 'tts_get_url', body);
       await new Audio(res.path || res.url).play();
     } catch (e) {
       error((e && (e.body && e.body.message || e.message)) || 'Text-to-speech failed');
@@ -221,8 +227,8 @@
       const say = el('input', { type: 'text', value: p.pronunciation || '', placeholder: 'Say ' + p.spoken_name + ' as…', maxLength: 64, ariaLabel: 'How to say ' + p.spoken_name + ', spelled the way it sounds' });
       say.onchange = async () => { await ws({ type: 'libreecho/voices/person/update', person_id: p.id, pronunciation: say.value.trim() || null }); load(); };
       const hear = button('Hear it', () => hearName(p));
-      hear.disabled = !state.setup || !state.setup.tts_entity_id;
-      hear.title = hear.disabled ? 'Choose a text-to-speech engine in LibreEcho, Configure first' : 'Hear how replies say ' + p.spoken_name;
+      hear.disabled = !state.setup || !state.setup.hear;
+      hear.title = hear.disabled ? 'Give your default voice assistant a text-to-speech engine first' : 'Hear how replies say ' + p.spoken_name;
       const heard = p.last_heard ? 'last heard ' + when(p.last_heard.when) + (p.last_heard.device_name ? ' on ' + p.last_heard.device_name : '') : '';
       list.append(el('div', { className: 'v-row' }, [
         el('div', { className: 'v-head' }, [el('strong', { textContent: p.name }), el('span', { className: 'v-meta', textContent: [(p.guest ? 'guest' : ''), p.clips + ' clip' + (p.clips === 1 ? '' : 's'), heard].filter(Boolean).join(' · ') })]),

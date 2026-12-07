@@ -63,6 +63,24 @@ def _chosen_pipeline_names(hass: HomeAssistant, device_id: str) -> list[str | No
 
 
 @callback
+def _hear_with(
+    hass: HomeAssistant, preferred: Any, ours: str | None, wrapped: str | None
+) -> dict[str, Any] | None:
+    """The voice "Hear it" on the Voices page speaks with: the preferred
+    assistant's text-to-speech engine, language and voice, through "Names said
+    right" when that is the engine (or the engine it wraps) so the spelling is
+    used. None when there is no engine to use."""
+    engine = getattr(preferred, "tts_engine", None) if preferred else None
+    language = getattr(preferred, "tts_language", None) if preferred else None
+    voice = getattr(preferred, "tts_voice", None) if preferred else None
+    if ours and (engine is None or engine in (ours, wrapped)):
+        return {"engine_id": ours, "language": language, "voice": voice, "respells": True}
+    if engine:
+        return {"engine_id": engine, "language": language, "voice": voice, "respells": False}
+    return None
+
+
+@callback
 def setup_status(hass: HomeAssistant) -> dict[str, Any]:
     """What is and is not wired up for voice ID."""
     entries = hass.config_entries.async_entries(DOMAIN)
@@ -98,6 +116,7 @@ def setup_status(hass: HomeAssistant) -> dict[str, Any]:
             )
     speaker = hass.data[DOMAIN]["speaker"]
     return {
+        "hear": _hear_with(hass, preferred, tts_id, options.get(CONF_TTS_ENTITY)),
         "stt_chosen": bool(options.get(CONF_STT_ENTITY)),
         "agent_chosen": bool(options.get(CONF_AGENT)),
         "stt_entity_id": stt_id,

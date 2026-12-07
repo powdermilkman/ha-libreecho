@@ -408,3 +408,22 @@ async def test_heard_commands_and_problems_are_counted(hass, voice_id):
     await proxy.async_process_audio_stream(meta(stt.AudioCodecs.PCM), stream(voice(1000)))
     await voice_id.speaker.async_result_for("hello")
     assert activity["count"] == 3 and activity["problem"] is None
+
+
+def test_hear_it_uses_the_default_assistants_voice():
+    """"Hear it" speaks with the preferred assistant's engine, language and voice."""
+    from types import SimpleNamespace as NS
+
+    from custom_components.libreecho.speaker.setup_check import _hear_with
+
+    ours, wrapped = "tts.names_said_right", "tts.home_assistant_cloud"
+    for engine in (ours, wrapped):
+        pipeline = NS(tts_engine=engine, tts_language="en-GB", tts_voice="RyanNeural")
+        assert _hear_with(None, pipeline, ours, wrapped) == {
+            "engine_id": ours, "language": "en-GB", "voice": "RyanNeural", "respells": True}
+    other = NS(tts_engine="tts.piper", tts_language="en_US", tts_voice="amy")
+    assert _hear_with(None, other, ours, wrapped) == {
+        "engine_id": "tts.piper", "language": "en_US", "voice": "amy", "respells": False}
+    assert _hear_with(None, other, None, None)["engine_id"] == "tts.piper"
+    assert _hear_with(None, None, ours, wrapped)["engine_id"] == ours
+    assert _hear_with(None, None, None, None) is None
