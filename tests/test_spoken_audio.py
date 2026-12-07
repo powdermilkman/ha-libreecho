@@ -233,3 +233,15 @@ async def test_not_resumed_when_something_else_was_loaded(hass, echoes, setup_in
 
     await request(hass, sat, other_book)
     assert calls == [("media_pause", player)]
+
+
+async def test_book_pauses_for_an_announcement_and_resumes(hass, echoes, setup_integration):
+    """An inbox read-out goes straight to "responding": the book waits for it."""
+    _echo, sat, player, calls = await kitchen_reading(hass, echoes, setup_integration)
+    hass.states.async_set(sat, "responding")
+    await hass.async_block_till_done()
+    assert calls == [("media_pause", player)]
+    hass.states.async_set(sat, "idle")
+    await hass.async_block_till_done()
+    assert calls == [("media_pause", player), ("media_play", player)]
+    assert hass.states.get(player).state == "playing"

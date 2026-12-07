@@ -20,7 +20,10 @@ heard as the end of the request. So when a voice device (an Echo or any Assist
 satellite) starts listening while its Music Assistant player reads a book or
 a podcast, the player is paused, and played again once the device is idle. It
 is left paused if anything else asked that player to do something meanwhile
-("pause the book", "play some music", "next chapter"). Each voice device has a
+("pause the book", "play some music", "next chapter"). The same goes for an
+announcement spoken through the device's Assist satellite (the inbox read
+out, ``libreecho.say``): the satellite goes straight to "responding". Each
+voice device has a
 "Pause audiobooks while listening" switch, on by default.
 """
 
@@ -169,7 +172,9 @@ class SpokenAudio:
         if entry is None or entry.device_id is None:
             return
         device_id = entry.device_id
-        if new.state == "listening" and device_id not in self._paused:
+        # "responding" alone (no listening first) is an announcement, such as
+        # the inbox being read out: the narrator would talk over it too.
+        if new.state in ("listening", "responding") and device_id not in self._paused:
             if not self.pause_enabled.get(device_id, True):
                 return
             player = spoken_player(self.hass, device_id)
