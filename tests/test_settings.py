@@ -361,3 +361,14 @@ async def test_entities_are_found_by_object_id(hass, house, setup_integration):
     assert found["ring_while_quiet"] == old.entity_id
     assert found["ha_wake_word"] == a.entities["ha_wake_word"]
     assert found["do_not_disturb_start"] == a.entities["do_not_disturb_start"]
+
+
+async def test_music_style_is_a_household_setting(hass, house, setup_integration):
+    a = await house.add("echo-a", "02:00:00:00:20:01", {"music_style": "Lively"})
+    await setup_integration()
+    await settle(hass)
+
+    sync(hass).async_set_household("music_style", "Tide")
+    await settle(hass)
+    assert a.calls == [("music_style", "Tide")]
+    assert a.value("music_style") == "Tide"
