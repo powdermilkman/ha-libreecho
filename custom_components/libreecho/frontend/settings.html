@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Settings · LibreEcho</title>
+  <link rel="stylesheet" href="auth.css">
+  <link rel="stylesheet" href="room-eq.css">
+  <style>
+    .s-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 4px}
+    .s-bar select,.s-row select,.s-row input[type=number],.s-row input[type=time]{padding:9px 10px;border:1px solid var(--auth-line);border-radius:10px;background:var(--auth-panel-2);color:var(--auth-text);font:inherit;min-width:0}
+    .s-bar select{flex:1 1 220px}
+    .s-btn{padding:9px 13px;border:1px solid var(--auth-line);border-radius:10px;background:var(--auth-panel-2);color:var(--auth-text);font:inherit;font-weight:700;cursor:pointer}
+    .s-btn.link{border:0;background:none;color:var(--auth-cyan);padding:0 2px;font-weight:650}
+    .s-row{display:grid;grid-template-columns:1fr auto;gap:4px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--auth-line)}
+    .room-card h2 + .s-row{border-top:0}
+    .s-label{font-weight:650}
+    .s-control{display:flex;align-items:center;gap:6px;justify-self:end}
+    .s-control input[type=number]{width:84px;text-align:right}
+    .s-control input[type=checkbox]{width:22px;height:22px;accent-color:var(--auth-green)}
+    .s-note{grid-column:1/-1;color:var(--auth-muted);font-size:13px}
+    .s-own{color:var(--auth-cyan)}
+    .s-wait{color:#e0a43a}
+    .s-strip{margin:12px 0;padding:10px 14px;border:1px solid rgba(255,174,46,.55);border-radius:12px;font-size:14px}
+    .s-error{color:var(--auth-danger);min-height:1em}
+    .s-badge{font-size:12px;padding:2px 8px;border-radius:9px;border:1px solid var(--auth-line);color:var(--auth-muted);white-space:nowrap}
+    .s-badge.own{border-color:var(--auth-cyan);color:var(--auth-cyan)}
+  </style>
+</head>
+<body>
+  <main class="room-shell">
+    <header class="room-head">
+      <span class="auth-brand"><img src="mark.svg" alt=""><span><em>Libre</em>Echo</span></span>
+      <p class="auth-kicker">SETTINGS</p>
+      <h1>One set of settings for every Echo</h1>
+      <p class="auth-lede">Change a setting here and every Echo that follows the household gets it. Any Echo can keep its own value instead; a change made on an Echo itself becomes its own.</p>
+    </header>
+
+    <section id="s-signin" class="room-card room-warn" hidden>
+      <h2>Open this from Home Assistant</h2>
+      <p>Open <strong>LibreEcho</strong> in the Home Assistant sidebar and choose <strong>Settings</strong>.</p>
+    </section>
+
+    <p id="s-error" class="s-error" role="alert"></p>
+    <div id="s-offline"></div>
+
+    <section id="s-none" class="room-card room-warn" hidden>
+      <h2>No Echos yet</h2>
+      <p>Echos appear here once the ESPHome integration has added them.</p>
+    </section>
+
+    <div id="s-main" hidden>
+      <div class="s-bar">
+        <select id="s-view" aria-label="Show settings for"></select>
+        <button id="s-follow-all" class="s-btn" type="button" hidden>Make every Echo follow</button>
+      </div>
+      <p id="s-view-note" class="room-note"></p>
+      <div id="s-groups"></div>
+    </div>
+  </main>
+  <script src="settings.js"></script>
+</body>
+</html>

@@ -200,3 +200,24 @@ read_inbox:
       required: true
       selector:
         device:
+set_setting:
+  fields:
+    setting:
+      required: true
+      example: ducking_level
+      selector:
+        text:
+    value:
+      example: 30
+      selector:
+        text:
+    device_id:
+      selector:
+        device:
+          integration: esphome
+          manufacturer: libreecho
+          multiple: true
+    follow_household:
+      default: false
+      selector:
+        boolean:

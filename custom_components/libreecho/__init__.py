@@ -4,7 +4,8 @@ Adds what the ESPHome connection alone cannot: keeps each Echo's room and its
 Home Assistant area in step, asks in Repairs when an Echo has no room, serves
 the phone-microphone Room EQ page over Home Assistant's own address, moves
 Music Assistant playback after the people who ask it to follow them, sets up
-intercom calls between Echos ("call the kitchen"), and (once turned on in the
+intercom calls between Echos ("call the kitchen"), keeps one set of settings for
+every Echo in the house (each Echo can keep its own), and (once turned on in the
 Voices page) works out who is speaking and passes on reminders left for them.
 """
 
@@ -34,6 +35,12 @@ from .reminders import INTENT_REMIND, ReminderStore, RemindPersonIntent
 from .room_eq import async_register_sidebar, async_setup_room_eq, async_unload_room_eq
 from .room_sync import RoomSync
 from .services import async_setup_services, async_unload_services
+from .settings import (
+    SERVICE_SET_SETTING,
+    HouseholdSettings,
+    async_setup_settings_service,
+    async_setup_settings_ws,
+)
 from .sleep_intents import (
     INTENT_SLEEP,
     INTENT_SLEEP_CANCEL,
@@ -77,6 +84,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
         trainer = WakeTrainer(hass, url, entry.options.get(CONF_WAKE_TRAINER_WORD))
         await trainer.async_load()
     hass.data[DOMAIN]["wake_trainer"] = trainer
+    settings = HouseholdSettings(hass)
+    await settings.async_load()
+    hass.data[DOMAIN]["settings"] = settings
 
     base = Path(hass.config.path(DOMAIN))
     store = SpeakerStore(hass, base / "clips")
@@ -121,6 +131,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
         )
     async_setup_intercom(hass)
     async_setup_services(hass)
+    async_setup_settings_service(hass)
+    if not hass.data[DOMAIN].get("settings_ws"):
+        async_setup_settings_ws(hass)
+        hass.data[DOMAIN]["settings_ws"] = True
+    settings.async_start()
     if not hass.data[DOMAIN].get("plugins_ws"):
         async_setup_plugins_ws(hass)
         hass.data[DOMAIN]["plugins_ws"] = True
@@ -174,6 +189,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -
     await reminders.async_flush()
     async_unload_intercom(hass)
     async_unload_services(hass)
+    hass.services.async_remove(DOMAIN, SERVICE_SET_SETTING)
+    settings: HouseholdSettings = hass.data[DOMAIN].pop("settings")
+    settings.async_stop()
+    await settings.async_flush()
     host: PluginHost = hass.data[DOMAIN].pop("plugins")
     await host.async_unload()
     await host.async_flush()
