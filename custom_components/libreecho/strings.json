@@ -88,13 +88,17 @@
           "vision_model": "Vision model (AI Task entity that can see pictures)",
           "household_calendars": "Household calendars (events become notifications)",
           "browser_url": "Browser add-on address (only without Home Assistant OS)",
-          "browser_token": "Browser add-on token"
+          "browser_token": "Browser add-on token",
+          "wake_trainer_url": "Wake word trainer address",
+          "wake_trainer_word": "Wake word to keep up to date"
         },
         "data_description": {
           "tts_entity_id": "Optional. Adds a \"Names said right\" text-to-speech engine that passes everything to this one, saying each person's name the way it's spelled under \"Say it as\" on the Voices page. Choose it as the text-to-speech engine of your voice assistant.",
           "admin_agent_id": "Used only when voice ID is sure the speaker is a person linked to an administrator account; the request then runs as that account, so the admin-only \"Home Assistant\" tool set works by voice. Everyone else gets the conversation agent above, which should have Device control only.",
           "vision_model": "Describes camera snapshots when someone asks what a camera sees. Pick an AI Task entity whose model takes images (for example Claude, Gemini or GPT). Snapshots go only to this model and are deleted straight after.",
-          "browser_url": "On Home Assistant OS the LibreEcho Browser add-on is found by itself; leave this empty."
+          "browser_url": "On Home Assistant OS the LibreEcho Browser add-on is found by itself; leave this empty.",
+          "wake_trainer_url": "A microWakeWord trainer such as Tater's, for example http://192.168.1.127:8789. Each new version it trains is installed on every Echo whose \"Wake word updates\" switch is on, and becomes its wake word. Send the Echos' clips to the same address (Privacy, Upload server on each Echo).",
+          "wake_trainer_word": "Optional, for example \"Hey Subtlety\". Empty follows the trainer's auto-train word."
         }
       }
     },
@@ -119,6 +123,9 @@
       },
       "pause_books_listening": {
         "name": "Pause audiobooks while listening"
+      },
+      "wake_word_updates": {
+        "name": "Wake word updates"
       }
     }
   },

@@ -21,7 +21,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_interval
 
 from .builtin import builtin_plugins
-from .const import DOMAIN
+from .const import CONF_WAKE_TRAINER_URL, CONF_WAKE_TRAINER_WORD, DOMAIN
 from .inbox import Inbox
 from .inbox_intents import INTENT_READ_INBOX, ReadInboxIntent
 from .intercom import async_setup_intercom, async_unload_intercom
@@ -46,6 +46,7 @@ from .speaker.embedder import Embedder
 from .speaker.manager import SpeakerID
 from .speaker.store import SpeakerStore
 from .voices import async_setup_voices
+from .wake_trainer import WakeTrainer
 
 PLATFORMS = [
     Platform.CONVERSATION,
@@ -71,6 +72,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
     follow.async_start()
     spoken = SpokenAudio(hass)
     hass.data[DOMAIN]["spoken_audio"] = spoken
+    trainer: WakeTrainer | None = None
+    if url := entry.options.get(CONF_WAKE_TRAINER_URL):
+        trainer = WakeTrainer(hass, url, entry.options.get(CONF_WAKE_TRAINER_WORD))
+        await trainer.async_load()
+    hass.data[DOMAIN]["wake_trainer"] = trainer
 
     base = Path(hass.config.path(DOMAIN))
     store = SpeakerStore(hass, base / "clips")
@@ -123,6 +129,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
     await host.async_discover()
     inbox.async_start()
     spoken.async_start()
+    if trainer is not None:
+        trainer.async_start()
 
     async def plugins_changed() -> None:
         if hass.data.get(DOMAIN, {}).get("plugins") is host:
@@ -149,6 +157,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -
     entry.runtime_data.async_stop()
     hass.data[DOMAIN].pop("music_follow").async_stop()
     hass.data[DOMAIN].pop("spoken_audio").async_stop()
+    if (trainer := hass.data[DOMAIN].pop("wake_trainer", None)) is not None:
+        trainer.async_stop()
     async_unload_room_eq(hass)
     speaker: SpeakerID = hass.data[DOMAIN].pop("speaker")
     await speaker.store.async_flush()

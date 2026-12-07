@@ -34,6 +34,8 @@ from .const import (
     CONF_LOCATION_ENTITY,
     CONF_RESEARCH_MODEL,
     CONF_VISION_MODEL,
+    CONF_WAKE_TRAINER_URL,
+    CONF_WAKE_TRAINER_WORD,
     CONF_STT_ENTITY,
     CONF_TTS_ENTITY,
     DOMAIN,
@@ -172,6 +174,16 @@ class LibreEchoOptionsFlow(OptionsFlow):
                 ): selector.TextSelector(
                     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
                 ),
+                vol.Optional(
+                    CONF_WAKE_TRAINER_URL,
+                    description={"suggested_value": options.get(CONF_WAKE_TRAINER_URL)},
+                ): selector.TextSelector(
+                    selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
+                ),
+                vol.Optional(
+                    CONF_WAKE_TRAINER_WORD,
+                    description={"suggested_value": options.get(CONF_WAKE_TRAINER_WORD)},
+                ): selector.TextSelector(),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
