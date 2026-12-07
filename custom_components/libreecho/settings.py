@@ -104,6 +104,8 @@ class Setting:
     options: tuple[str, ...] = ()
     # Firmware ESPHome entities that make the Echo reconnect when changed.
     restarts: bool = False
+    # Help text; HELP below is the usual place for it and wins.
+    description: str = ""
     # An older object id the same entity had.
     alt: str = ""
 
@@ -153,9 +155,7 @@ SETTINGS: tuple[Setting, ...] = (
             options=("Never", "5 minutes", "10 minutes", "30 minutes", "1 hour")),
     Setting("music_visualizer", "Music visualizer", "light", SWITCH, "music_visualizer"),
     Setting("music_style", "Music style", "light", SELECT, "music_style",
-            options=("Lively", "Tide", "Breathe", "Drift"),
-            description="Lively dances to every beat. Tide, Breathe and Drift are calmer and take their colours "
-                        "from the album art."),
+            options=("Lively", "Tide", "Breathe", "Drift")),
     Setting("speech-reactive_ring", "Speech-reactive ring", "light", SWITCH, "speech-reactive_ring"),
     Setting("speech_style", "Speech style", "light", SELECT, "speech_style", options=("Glow", "Bloom", "Drift")),
     Setting("ring_points_at_talker", "Ring points at talker", "light", SWITCH, "ring_points_at_talker"),
@@ -229,6 +229,8 @@ HELP: dict[str, str] = {
     "led_brightness": "Brightness of the light ring for everything it shows.",
     "idle_light": "What the ring shows when nothing is happening: nothing, a small indicator, or a steady glow.",
     "idle_light_auto-off": "Turns the idle light off after this long without activity.",
+    "music_style": "How the ring moves with music. Lively dances to every beat; Tide, Breathe and Drift are calmer "
+                   "and take their colours from the album art.",
     "music_visualizer": "The ring moves with the music while something plays.",
     "speech-reactive_ring": "The ring glows with the loudness of spoken replies, so you can see the Echo talking.",
     "speech_style": "How the ring reacts to spoken replies: Glow brightens evenly, Bloom grows from the centre, "
@@ -744,7 +746,7 @@ class HouseholdSettings:
         for setting in SETTINGS:
             item: dict[str, Any] = {
                 "id": setting.id, "label": setting.label, "group": setting.group,
-                "type": setting.domain, "unit": setting.unit, "description": HELP.get(setting.id, ""),
+                "type": setting.domain, "unit": setting.unit, "description": HELP.get(setting.id) or setting.description,
                 "min": setting.min, "max": setting.max, "step": setting.step,
                 "options": list(setting.options), "restarts": setting.restarts,
             }
