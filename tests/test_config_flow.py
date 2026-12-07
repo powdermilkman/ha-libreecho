@@ -71,17 +71,3 @@ async def test_unknown_room_create(hass, echoes, setup_integration):
     assert dr.async_get(hass).async_get(echo.device_id).area_id == attic.id
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"unknown_room_{echo.device_id}") is None
     assert echo.room_calls == []  # The Echo already says Attic.
-
-
-async def test_options_pick_what_voice_id_wraps(hass, echoes, setup_integration):
-    entry = await setup_integration()
-    assert hass.states.get("conversation.speaker_aware_assistant") is None
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["type"] is FlowResultType.FORM
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"agent_id": "conversation.home_assistant"}
-    )
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    await hass.async_block_till_done()
-    assert entry.options == {"agent_id": "conversation.home_assistant"}
-    assert hass.states.get("conversation.speaker_aware_assistant") is not None

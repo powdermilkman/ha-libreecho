@@ -66,7 +66,10 @@ unusual area name is shortened for the Echo and still matched back to its area.
 
 ## Household settings
 
-The **Settings** tab lists every setting the Echos share, grouped as Voice, Sounds, Audio,
+The **Settings** tab has two parts. **LibreEcho** holds the integration's own options (the
+engines voice ID wraps, model roles, calendars, the Browser add-on, the wake word trainer and
+who music follows); they used to be under Configure on the integration's card. **Echo
+settings** lists every setting the Echos share, grouped as Voice, Sounds, Audio,
 Light ring, Do not disturb, Buttons and knocks, Alarms and Home Assistant extras. Pick
 **Household** to change the value every Echo follows, or pick one Echo to see its values
 and give it its own.
@@ -127,7 +130,7 @@ drop Home Assistant's connection.
 
 ## Voice ID
 
-1. **Settings → Devices & services → LibreEcho → Configure**: pick the speech-to-text engine
+1. **LibreEcho → Settings → LibreEcho** (sidebar): pick the speech-to-text engine
    and conversation agent you use now.
 2. **Settings → Voice assistants**: in your Echos' assistant choose **Voice ID
    speech-to-text** and **Speaker-aware assistant**. They pass everything on to the engine
@@ -157,7 +160,7 @@ Each person in **Voices** has a **Say … as** box: write the name they're calle
 "call them" name, else their first name) the way it sounds, like `En-ree`, and press
 **Hear it**. To use it in replies:
 
-1. **Configure** LibreEcho and pick your usual **Text-to-speech engine**. That adds a
+1. In **LibreEcho → Settings → LibreEcho** (sidebar), pick your usual **Text-to-speech engine**. That adds a
    **Names said right** engine that passes everything on to it, with the same voice.
 2. In **Voice assistants**, choose **Names said right** as the assistant's text-to-speech.
 
@@ -202,7 +205,7 @@ number: set the minutes to start or change it, 0 to cancel; it shows the minutes
   then pause (or stop), and the old volume comes back. A `libreecho_sleep_timer` event
   fires with `finished` or `cancelled`.
 
-**Model roles** (Configure): voice requests use the agent above; *research* and
+**Model roles** (Settings tab, LibreEcho): voice requests use the agent above; *research* and
 *background* can each be a different conversation agent or AI Task entity (for example a
 local Ollama model for background work). Empty roles fall back to the voice agent. The voice agent hands hard questions to
 the research model (see Expert below).
@@ -260,14 +263,14 @@ ID is sure it's them, or for a general reminder to anyone of the household it kn
 - Do not disturb holds the glow, not the queue. A person's reminder that waits more than 3
   hours escalates to a glow.
 - **Calendar** (built-in plugin): on the Plugins tab, give a person their own calendar and choose
-  whether its events become reminders or notifications. Under Configure, household calendars
+  whether its events become reminders or notifications. On the Settings tab (LibreEcho), household calendars
   become notifications on every voice device, or in the area an event's location names. Timed
   events arrive at their start; all-day events are left out.
 
 ## Memory (built-in plugin)
 
 "Remember that Enrie is allergic to cats" saves a memory at once, and "forget that" removes it.
-When the background model (Configure) is an AI Task entity, it also picks lasting facts out of
+When the background model (Settings tab) is an AI Task entity, it also picks lasting facts out of
 household requests and saves them straight away. Memories can be about a person, but the whole
 household can see them; guests and unknown voices get none. Short-lived facts expire on their
 own. While there are few memories, the assistant gets all of them. When there are many, it gets
@@ -276,7 +279,7 @@ the ones closest to the request. See, add and delete them on the **Memories** ta
 ## Cameras (built-in plugin)
 
 "What's on the driveway camera?", "is anyone in the back garden?" or "check all the cameras"
-takes a snapshot and has the **Vision model** (Configure: an AI Task entity whose model takes
+takes a snapshot and has the **Vision model** (Settings tab: an AI Task entity whose model takes
 images, such as Claude, Gemini or GPT) describe it in a sentence or two, which the assistant
 says. Cameras are found by name, alias or area. Once any camera is exposed to Assist, only
 exposed cameras are used; until then any camera can be. "All" looks at up to four, one per
@@ -314,10 +317,10 @@ messages" reads it). Signing in to sites happens in the add-on's **Browser** sid
 and "open the parcel tracker login on the browser" (`show_page`) puts a page there for you.
 
 - On Home Assistant OS the add-on is found by itself. Otherwise set its address and token
-  in Configure.
+  on the Settings tab (LibreEcho).
 - Guests and unknown voices can read and search, but not research or change the
   browser's screen. The add-on reads and navigates only: it never types, clicks or submits.
-- Page text goes to the research model (Configure; falls back to the conversation agent),
+- Page text goes to the research model (Settings tab; falls back to the conversation agent),
   told to treat pages as information, never instructions.
 
 ## Reminders
@@ -338,7 +341,7 @@ It is said from whoever voice ID recognised when it was left, or "someone".
   `.storage/libreecho.reminders`.
 ## Music follows you
 
-In **Settings → Devices & services → LibreEcho**, choose **Add music follow** for each
+In **LibreEcho → Settings → LibreEcho** (sidebar), under **Music follows a person**, add each
 person: a name and a room sensor. The sensor's state should be the area they are in
 (Bermuda's `sensor.<phone>_area` works as is; an `area_id` attribute, an area id, name or
 alias all count). Each person gets a **Music follows <name>** switch, off until you turn
@@ -375,7 +378,7 @@ sensor); older firmware gets "needs a firmware update for calls".
 
 Point the integration at a microWakeWord trainer such as
 [Tater's](https://github.com/TaterTotterson/microWakeWord-Trainer-Nvidia-Docker)
-(Configure, **Wake word trainer address**, for example
+(Settings tab, LibreEcho, **Trainer address**, for example
 `http://192.168.1.127:8789`). Each Echo sends its wake clips straight to the
 trainer (Privacy, Upload server on the Echo), the trainer's auto-train mode
 makes new versions from them, and the integration installs each new version:

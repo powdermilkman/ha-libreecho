@@ -1,7 +1,9 @@
 /*
- * Settings page: one household value per Echo setting, pushed to every Echo
- * that follows it, and each Echo's own values. Over libreecho/settings/* on
- * Home Assistant's websocket, like the other LibreEcho pages.
+ * Settings page. "Echo settings": one household value per Echo setting, pushed
+ * to every Echo that follows it, and each Echo's own values
+ * (libreecho/settings/*). "LibreEcho": the integration's own options and music
+ * follow (libreecho/options/*, libreecho/music_follow/*). Over Home
+ * Assistant's websocket, like the other LibreEcho pages.
  */
 (function () {
   'use strict';
@@ -215,11 +217,147 @@
     return a && a !== document.body && $('#s-groups').contains(a) && a.tagName !== 'BUTTON';
   }
 
+
+  /* -- LibreEcho's own options (formerly Configure on the integration card) -- */
+  let opts = null;
+  let dirty = {};
+
+  async function owsc(msg) {
+    $('#o-error').textContent = '';
+    try {
+      opts = await hass().callWS(msg);
+      renderOptions();
+      return opts;
+    } catch (e) {
+      $('#o-error').textContent = (e && e.message) || 'Home Assistant refused the request';
+      throw e;
+    }
+  }
+
+  function markDirty(key, value) {
+    dirty[key] = value;
+    $('#o-save').disabled = false;
+    $('#o-saved').textContent = '';
+  }
+
+  function optionControl(f) {
+    let input;
+    if (f.choices && f.multiple) {
+      // Several may be picked: a checkbox each.
+      input = el('div', { className: 'o-checks' });
+      const picked = new Set(f.value);
+      const choices = f.choices.slice();
+      for (const v of f.value) if (!choices.some(c => c.id === v)) choices.unshift({ id: v, name: v + ' (not found)' });
+      if (!choices.length) input.append(el('span', { className: 'room-note', textContent: 'None in Home Assistant yet.' }));
+      for (const c of choices) {
+        const box = el('input', { type: 'checkbox', value: c.id, checked: picked.has(c.id) });
+        box.onchange = () => markDirty(f.key, [...input.querySelectorAll('input:checked')].map(b => b.value));
+        input.append(el('label', { className: 'room-check' }, [box, c.name]));
+      }
+      return input;
+    }
+    if (f.choices) {
+      input = el('select');
+      const values = [f.value];
+      input.append(el('option', { value: '', textContent: '— none —' }));
+      const choices = f.choices.slice();
+      for (const v of values) if (v && !choices.some(c => c.id === v)) choices.unshift({ id: v, name: v + ' (not found)' });
+      for (const c of choices) {
+        input.append(el('option', { value: c.id, textContent: c.name === c.id ? c.id : `${c.name} (${c.id})`, selected: values.includes(c.id) }));
+      }
+      input.onchange = () => markDirty(f.key, input.value);
+    } else if (f.kind === 'secret') {
+      input = el('input', { type: 'password', autocomplete: 'off', placeholder: f.is_set ? 'Saved. Type to replace it.' : '' });
+      input.oninput = () => markDirty(f.key, input.value);
+    } else {
+      input = el('input', { type: f.kind === 'url' ? 'url' : 'text', value: f.value || '' });
+      input.oninput = () => markDirty(f.key, input.value);
+    }
+    input.setAttribute('aria-label', f.label);
+    return input;
+  }
+
+  function personRow(p) {
+    const name = el('input', { value: p ? p.name : '', placeholder: 'Name', maxLength: 60 });
+    name.setAttribute('aria-label', 'Name');
+    const where = el('select');
+    where.setAttribute('aria-label', 'Room sensor');
+    where.append(el('option', { value: '', textContent: '— room sensor —' }));
+    for (const c of opts.locations) where.append(el('option', { value: c.id, textContent: `${c.name} (${c.id})`, selected: p && p.location === c.id }));
+    const save = el('button', {
+      className: 's-btn', type: 'button', textContent: p ? 'Save' : 'Add',
+      onclick: () => {
+        if (!name.value.trim() || !where.value) { $('#o-error').textContent = 'Give a name and pick the sensor that says their room.'; return; }
+        const msg = { type: 'libreecho/music_follow/save', name: name.value.trim(), location_entity_id: where.value };
+        if (p) msg.subentry_id = p.id;
+        owsc(msg).catch(() => {});
+      }
+    });
+    const remove = p ? el('button', {
+      className: 's-btn', type: 'button', textContent: 'Remove',
+      onclick: () => { if (window.confirm(`Stop music following ${p.name}?`)) owsc({ type: 'libreecho/music_follow/remove', subentry_id: p.id }).catch(() => {}); }
+    }) : el('span');
+    return el('div', { className: 'o-person' }, [name, where, save, remove]);
+  }
+
+  function renderOptions() {
+    if (!opts) return;
+    dirty = {};
+    $('#o-save').disabled = true;
+    const box = $('#o-groups');
+    box.textContent = '';
+    for (const g of opts.groups) {
+      const fields = opts.fields.filter(f => f.group === g.id);
+      const card = el('section', { className: 'room-card' }, [el('h2', { textContent: g.label }), g.help ? el('p', { className: 'room-note', textContent: g.help }) : null]);
+      for (const f of fields) {
+        const id = 'o-' + f.key;
+        const input = optionControl(f);
+        input.id = id;
+        card.append(el('div', { className: 'o-field' }, [
+          el(f.multiple ? 'span' : 'label', { className: 's-label', htmlFor: id, textContent: f.label }),
+          input,
+          f.help ? el('span', { className: 'room-note', textContent: f.help }) : null
+        ]));
+      }
+      box.append(card);
+    }
+    const people = $('#o-people');
+    people.textContent = '';
+    for (const p of opts.music_follow) people.append(personRow(p));
+    people.append(personRow(null));
+  }
+
+  function showPage(which) {
+    $('#t-echo').setAttribute('aria-selected', String(which === 'echo'));
+    $('#t-opts').setAttribute('aria-selected', String(which === 'opts'));
+    $('#s-echo-page').hidden = which !== 'echo';
+    $('#o-main').hidden = which !== 'opts';
+    if (which === 'opts' && !opts) owsc({ type: 'libreecho/options/state' }).catch(() => {});
+  }
+
+  function startOptions() {
+    $('#t-echo').onclick = () => showPage('echo');
+    $('#t-opts').onclick = () => showPage('opts');
+    $('#o-save').onclick = async () => {
+      const options = {};
+      for (const [k, v] of Object.entries(dirty)) {
+        const f = opts.fields.find(x => x.key === k);
+        options[k] = f && f.kind === 'secret' && v === '' ? null : v;
+      }
+      try {
+        await owsc({ type: 'libreecho/options/save', options });
+        $('#o-saved').textContent = 'Saved. LibreEcho restarts with the new options.';
+      } catch (e) { /* shown */ }
+    };
+    if (window.location.hash === '#options') showPage('opts');
+  }
+
   function start() {
     if (!window.frameElement || !hass()) { $('#s-signin').hidden = false; return; }
+    startOptions();
     ws({ type: 'libreecho/settings/state' }).catch(() => {});
     setInterval(() => {
-      if (document.hidden || busy() || !window.frameElement || window.frameElement.hidden) return;
+      if (document.hidden || busy() || !window.frameElement || window.frameElement.hidden || $('#s-echo-page').hidden) return;
       ws({ type: 'libreecho/settings/state' }).catch(() => {});
     }, REFRESH_MS);
   }

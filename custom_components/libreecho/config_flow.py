@@ -1,9 +1,10 @@
 """Config flow: one entry covers every Echo found through ESPHome.
 
-Its options pick the engines voice ID wraps: the speech-to-text engine the
-"Voice ID speech-to-text" proxy passes audio to, and the conversation agent
-the "Speaker-aware assistant" hands requests to. Sub-entries add people whose
-music follows them from room to room.
+Its options (the engines voice ID wraps, models, calendars, the Browser
+add-on and the wake word trainer) and the people whose music follows them are
+set on the Settings tab of the LibreEcho sidebar entry (options.py). The
+music follow sub-entry flow stays so Home Assistant can still show and edit
+the sub-entries on the integration's card.
 """
 
 from __future__ import annotations
@@ -17,27 +18,16 @@ from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
     ConfigSubentryFlow,
-    OptionsFlow,
     SubentryFlowResult,
 )
 from homeassistant.core import callback
-from homeassistant.helpers import entity_registry as er, selector
+from homeassistant.helpers import selector
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 
 from .const import (
-    CONF_ADMIN_AGENT,
-    CONF_AGENT,
-    CONF_BACKGROUND_MODEL,
     CONF_BROWSER_TOKEN,
     CONF_BROWSER_URL,
-    CONF_HOUSEHOLD_CALENDARS,
     CONF_LOCATION_ENTITY,
-    CONF_RESEARCH_MODEL,
-    CONF_VISION_MODEL,
-    CONF_WAKE_TRAINER_URL,
-    CONF_WAKE_TRAINER_WORD,
-    CONF_STT_ENTITY,
-    CONF_TTS_ENTITY,
     DOMAIN,
     SUBENTRY_MUSIC_FOLLOW,
 )
@@ -79,114 +69,12 @@ class LibreEchoConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_create_entry(title="LibreEcho", data=self._browser)
         return self.async_show_form(step_id="hassio_confirm")
 
-    @staticmethod
-    @callback
-    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
-        return LibreEchoOptionsFlow()
-
     @classmethod
     @callback
     def async_get_supported_subentry_types(
         cls, config_entry: ConfigEntry
     ) -> dict[str, type[ConfigSubentryFlow]]:
         return {SUBENTRY_MUSIC_FOLLOW: MusicFollowFlow}
-
-
-class LibreEchoOptionsFlow(OptionsFlow):
-    """Choose what voice ID wraps."""
-
-    async def async_step_init(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        registry = er.async_get(self.hass)
-        ours = {
-            e.entity_id
-            for e in er.async_entries_for_config_entry(registry, self.config_entry.entry_id)
-        }
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            if any(
-                user_input.get(k) in ours
-                for k in (CONF_STT_ENTITY, CONF_TTS_ENTITY, CONF_AGENT, CONF_ADMIN_AGENT, CONF_RESEARCH_MODEL, CONF_BACKGROUND_MODEL,
-                          CONF_VISION_MODEL)
-            ):
-                errors["base"] = "not_ours"
-            else:
-                return self.async_create_entry(
-                    data={k: v for k, v in user_input.items() if v}
-                )
-        options = self.config_entry.options
-        schema = vol.Schema(
-            {
-                vol.Optional(
-                    CONF_STT_ENTITY,
-                    description={"suggested_value": options.get(CONF_STT_ENTITY)},
-                ): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain="stt", exclude_entities=list(ours))
-                ),
-                vol.Optional(
-                    CONF_TTS_ENTITY,
-                    description={"suggested_value": options.get(CONF_TTS_ENTITY)},
-                ): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain="tts", exclude_entities=list(ours))
-                ),
-                vol.Optional(
-                    CONF_AGENT,
-                    description={"suggested_value": options.get(CONF_AGENT)},
-                ): selector.ConversationAgentSelector(),
-                vol.Optional(
-                    CONF_ADMIN_AGENT,
-                    description={"suggested_value": options.get(CONF_ADMIN_AGENT)},
-                ): selector.ConversationAgentSelector(),
-                vol.Optional(
-                    CONF_RESEARCH_MODEL,
-                    description={"suggested_value": options.get(CONF_RESEARCH_MODEL)},
-                ): selector.ConversationAgentSelector(),
-                vol.Optional(
-                    CONF_BACKGROUND_MODEL,
-                    description={"suggested_value": options.get(CONF_BACKGROUND_MODEL)},
-                ): selector.EntitySelector(
-                    selector.EntitySelectorConfig(
-                        domain=["ai_task", "conversation"], exclude_entities=list(ours)
-                    )
-                ),
-                vol.Optional(
-                    CONF_VISION_MODEL,
-                    description={"suggested_value": options.get(CONF_VISION_MODEL)},
-                ): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain="ai_task", exclude_entities=list(ours))
-                ),
-                vol.Optional(
-                    CONF_HOUSEHOLD_CALENDARS,
-                    description={"suggested_value": options.get(CONF_HOUSEHOLD_CALENDARS)},
-                ): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain="calendar", multiple=True)
-                ),
-                vol.Optional(
-                    CONF_BROWSER_URL,
-                    description={"suggested_value": options.get(CONF_BROWSER_URL)},
-                ): selector.TextSelector(
-                    selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
-                ),
-                vol.Optional(
-                    CONF_BROWSER_TOKEN,
-                    description={"suggested_value": options.get(CONF_BROWSER_TOKEN)},
-                ): selector.TextSelector(
-                    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
-                ),
-                vol.Optional(
-                    CONF_WAKE_TRAINER_URL,
-                    description={"suggested_value": options.get(CONF_WAKE_TRAINER_URL)},
-                ): selector.TextSelector(
-                    selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
-                ),
-                vol.Optional(
-                    CONF_WAKE_TRAINER_WORD,
-                    description={"suggested_value": options.get(CONF_WAKE_TRAINER_WORD)},
-                ): selector.TextSelector(),
-            }
-        )
-        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
 
 
 def _schema(name: str | None = None, entity: str | None = None) -> vol.Schema:

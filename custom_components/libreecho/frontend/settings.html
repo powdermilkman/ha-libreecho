@@ -25,6 +25,18 @@
     .s-error{color:var(--auth-danger);min-height:1em}
     .s-badge{font-size:12px;padding:2px 8px;border-radius:9px;border:1px solid var(--auth-line);color:var(--auth-muted);white-space:nowrap}
     .s-badge.own{border-color:var(--auth-cyan);color:var(--auth-cyan)}
+    .s-tabs{display:flex;gap:6px;margin:18px 0 0}
+    .s-tabs button{flex:1 1 0;padding:10px 12px;border:1px solid var(--auth-line);border-radius:12px;background:var(--auth-panel);color:var(--auth-text);font:inherit;font-weight:700;cursor:pointer;opacity:.7}
+    .s-tabs button[aria-selected=true]{background:var(--auth-panel-2);opacity:1;border-color:var(--auth-cyan)}
+    .o-field{display:grid;gap:6px;padding:12px 0;border-top:1px solid var(--auth-line)}
+    .room-card h2 + p + .o-field,.room-card h2 + .o-field{border-top:0}
+    .o-field select,.o-field input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--auth-line);border-radius:10px;background:var(--auth-panel-2);color:var(--auth-text);font:inherit}
+    .o-checks .room-check{margin:6px 0}
+    .o-checks .room-check input{width:20px;height:20px}
+    .o-save{position:sticky;bottom:0;padding:12px 0;display:flex;gap:10px;align-items:center;background:var(--auth-bg)}
+    .o-person{display:grid;grid-template-columns:1fr 2fr auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--auth-line)}
+    .o-person input,.o-person select{min-width:0;padding:9px 10px;border:1px solid var(--auth-line);border-radius:10px;background:var(--auth-panel-2);color:var(--auth-text);font:inherit}
+    @media(max-width:560px){.o-person{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
@@ -32,15 +44,32 @@
     <header class="room-head">
       <span class="auth-brand"><img src="mark.svg" alt=""><span><em>Libre</em>Echo</span></span>
       <p class="auth-kicker">SETTINGS</p>
-      <h1>One set of settings for every Echo</h1>
-      <p class="auth-lede">Change a setting here and every Echo that follows the household gets it. Any Echo can keep its own value instead; a change made on an Echo itself becomes its own.</p>
+      <h1>Settings</h1>
+      <p class="auth-lede">Echo settings: one set for every Echo, and any Echo can keep its own. LibreEcho: the assistant, models, calendars, add-ons and music follow.</p>
     </header>
+
+    <div class="s-tabs" role="tablist">
+      <button id="t-echo" type="button" role="tab" aria-selected="true">Echo settings</button>
+      <button id="t-opts" type="button" role="tab" aria-selected="false">LibreEcho</button>
+    </div>
+
+    <div id="o-main" hidden>
+      <p id="o-error" class="s-error" role="alert"></p>
+      <div id="o-groups"></div>
+      <section class="room-card">
+        <h2>Music follows a person</h2>
+        <p class="room-note">When this person's room changes and stays the same for 30 seconds, music playing in Music Assistant in the room they left moves to the player in their new room. Each person gets a "Music follows" switch, off until you turn it on.</p>
+        <div id="o-people"></div>
+      </section>
+      <div class="o-save"><button id="o-save" class="room-secondary" type="button" disabled>Save</button><span id="o-saved" class="room-note"></span></div>
+    </div>
 
     <section id="s-signin" class="room-card room-warn" hidden>
       <h2>Open this from Home Assistant</h2>
       <p>Open <strong>LibreEcho</strong> in the Home Assistant sidebar and choose <strong>Settings</strong>.</p>
     </section>
 
+    <div id="s-echo-page">
     <p id="s-error" class="s-error" role="alert"></p>
     <div id="s-offline"></div>
 
@@ -56,6 +85,7 @@
       </div>
       <p id="s-view-note" class="room-note"></p>
       <div id="s-groups"></div>
+    </div>
     </div>
   </main>
   <script src="settings.js"></script>
