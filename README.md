@@ -24,6 +24,10 @@ adds the things ESPHome alone cannot do:
 - **Music follows you.** Add a person and the sensor that says which room they are in
   (for example Bermuda's area sensor for their phone). When they settle in another room,
   Music Assistant moves the music there.
+- **One set of settings for every Echo.** The **Settings** tab of the **LibreEcho** sidebar
+  entry (admins only) holds one household value for each Echo setting (tones, ducking,
+  equalizer, light ring, do not disturb, buttons and more) and sends it to every Echo.
+  Any Echo can keep its own value instead. See [Household settings](#household-settings).
 - **Intercom.** "Call the kitchen" opens a live two-way call between two Echos. Home
   Assistant only sets it up; the audio goes straight between the Echos.
 
@@ -59,6 +63,45 @@ already has.
 
 The Echo stores at most 48 bytes, on one line, without quotes or backslashes, so a long or
 unusual area name is shortened for the Echo and still matched back to its area.
+
+## Household settings
+
+The **Settings** tab lists every setting the Echos share, grouped as Voice, Sounds, Audio,
+Light ring, Do not disturb, Buttons and knocks, Alarms and Home Assistant extras. Pick
+**Household** to change the value every Echo follows, or pick one Echo to see its values
+and give it its own.
+
+- **A household change** goes to every Echo that follows it. An Echo that is offline gets
+  it when it comes back.
+- **A change made on one Echo** (its web page, or its own entity in Home Assistant) while
+  it is connected becomes that Echo's own value. The tab shows it, with **Follow** to go
+  back to the household value.
+- **When an Echo comes back** (or Home Assistant restarts), any difference is put right
+  from here. Only changes made while connected count as changes on the Echo.
+- **A new Echo** follows the household from its first connection.
+- **The first time** the integration runs, nothing changes on any Echo: the first Echo (by
+  name) gives the household its values, and any other Echo that differs keeps its value as
+  its own. **Make every Echo follow** clears all own values; **Use this Echo's settings for
+  the household** copies one Echo's values.
+- The equalizer bands only apply while the equalizer is **Custom**. A wake word that one
+  Echo has no model for is left alone on that Echo. The Home Assistant extras (sound
+  events, sensors, Bluetooth proxy) and knock commands make the Echo reconnect, so they are
+  sent last.
+
+Automations can use the `libreecho.set_setting` action:
+
+```yaml
+action: libreecho.set_setting
+data:
+  setting: idle_light        # the ids are listed in custom_components/libreecho/settings.py
+  value: "Always on"
+  # device_id: <an Echo>     # give only these Echos their own value
+  # follow_household: true   # with device_id: follow the household again
+```
+
+The household values are kept in `.storage/libreecho.settings`. The settings need
+LibreEcho firmware with the household settings entities (LibreEcho-UI 0.16.0); an Echo on
+older firmware shows which settings it lacks.
 
 ## Room EQ page
 

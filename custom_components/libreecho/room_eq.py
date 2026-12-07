@@ -146,6 +146,7 @@ CORE_PAGES = [
     {"id": "room-eq", "title": "Room EQ", "page": f"{STATIC_URL}/room-eq.html"},
     {"id": "voices", "title": "Voices", "page": f"{STATIC_URL}/voices.html"},
     {"id": "history", "title": "History", "page": f"{STATIC_URL}/history.html"},
+    {"id": "settings", "title": "Settings", "page": f"{STATIC_URL}/settings.html"},
 ]
 PLUGINS_PAGE = {"id": "plugins", "title": "Plugins", "page": f"{STATIC_URL}/plugins.html"}
 

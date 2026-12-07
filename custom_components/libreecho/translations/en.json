@@ -376,6 +376,28 @@
           "description": "The voice device to read on."
         }
       }
+    },
+    "set_setting": {
+      "name": "Set an Echo setting",
+      "description": "Sets one setting for the whole household (every Echo that follows it), or as the own value of the Echos picked. The setting ids are listed on the LibreEcho Settings tab.",
+      "fields": {
+        "setting": {
+          "name": "Setting",
+          "description": "The setting's id, such as ducking_level or idle_light."
+        },
+        "value": {
+          "name": "Value",
+          "description": "On/off, a number, an option as shown, or a time (HH:MM)."
+        },
+        "device_id": {
+          "name": "Echos",
+          "description": "Give these Echos their own value. Leave empty to set the household value."
+        },
+        "follow_household": {
+          "name": "Follow the household",
+          "description": "Make the Echos picked follow the household again for this setting."
+        }
+      }
     }
   }
 }
