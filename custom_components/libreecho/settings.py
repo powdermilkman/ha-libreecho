@@ -157,6 +157,10 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("idle_light_auto-off", "Idle light auto-off", "light", SELECT, "idle_light_auto-off",
             options=("Never", "5 minutes", "10 minutes", "30 minutes", "1 hour")),
     Setting("music_visualizer", "Music visualizer", "light", SWITCH, "music_visualizer"),
+    Setting("music_style", "Music style", "light", SELECT, "music_style",
+            options=("Lively", "Tide", "Breathe", "Drift"),
+            description="Lively dances to every beat. Tide, Breathe and Drift are calmer and take their colours "
+                        "from the album art."),
     Setting("speech-reactive_ring", "Speech-reactive ring", "light", SWITCH, "speech-reactive_ring"),
     Setting("speech_style", "Speech style", "light", SELECT, "speech_style", options=("Glow", "Bloom", "Drift")),
     Setting("ring_points_at_talker", "Ring points at talker", "light", SWITCH, "ring_points_at_talker"),

@@ -379,3 +379,14 @@ async def test_restart_for_updates_follows_the_household(hass, house, setup_inte
         assert ("auto_restart_when", "When idle") in echo.calls
         assert ("auto_restart_idle_time", 15.0) in echo.calls
         assert echo.value("auto_restart_when") == "When idle"
+
+
+async def test_music_style_is_a_household_setting(hass, house, setup_integration):
+    a = await house.add("echo-a", "02:00:00:00:20:01", {"music_style": "Lively"})
+    await setup_integration()
+    await settle(hass)
+
+    sync(hass).async_set_household("music_style", "Tide")
+    await settle(hass)
+    assert a.calls == [("music_style", "Tide")]
+    assert a.value("music_style") == "Tide"
