@@ -70,7 +70,7 @@ The **Settings** tab has two parts. **LibreEcho** holds the integration's own op
 engines voice ID wraps, model roles, calendars, the Browser add-on, the wake word trainer and
 who music follows); they used to be under Configure on the integration's card. **Echo
 settings** lists every setting the Echos share, grouped as Voice, Sounds, Audio,
-Light ring, Do not disturb, Buttons and knocks, Alarms and Home Assistant extras. Pick
+Light ring, Do not disturb, Buttons and knocks, Alarms, Updates and Home Assistant extras. Pick
 **Household** to change the value every Echo follows, or pick one Echo to see its values
 and give it its own.
 
@@ -90,6 +90,11 @@ and give it its own.
   Echo has no model for is left alone on that Echo. The Home Assistant extras (sound
   events, sensors, Bluetooth proxy) and knock commands make the Echo reconnect, so they are
   sent last.
+- **Updates**: with **Restart to finish updates** on (the default), an Echo that has
+  installed a firmware update restarts by itself once nothing has played, rung or listened
+  for the **Idle time first** (30 minutes), and with **Restart when** set to **During Do
+  not disturb** (the default) only in quiet hours. Timers, Home Assistant timers and alarms
+  due soon hold it back. Needs LibreEcho firmware with entities 238-240.
 
 Automations can use the `libreecho.set_setting` action:
 

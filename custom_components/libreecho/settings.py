@@ -80,6 +80,7 @@ GROUPS = (
     ("dnd", "Do not disturb"),
     ("buttons", "Buttons and knocks"),
     ("alarms", "Alarms"),
+    ("updates", "Updates"),
     ("ha", "Home Assistant extras"),
 )
 
@@ -173,6 +174,12 @@ SETTINGS: tuple[Setting, ...] = (
     # Alarms
     Setting("sunrise_alarm_lead", "Sunrise alarm lead", "alarms", NUMBER, "sunrise_alarm_lead",
             min=0, max=30, step=1, unit="min"),
+    # Updates (firmware keys 238-240)
+    Setting("auto_restart_for_updates", "Restart to finish updates", "updates", SWITCH, "auto_restart_for_updates"),
+    Setting("auto_restart_when", "Restart when", "updates", SELECT, "auto_restart_when",
+            options=("When idle", "During Do not disturb")),
+    Setting("auto_restart_idle_time", "Idle time first", "updates", NUMBER, "auto_restart_idle_time",
+            min=5, max=240, step=1, unit="min"),
     # Home Assistant extras (each makes the Echo reconnect when changed)
     Setting("sound_events", "Sound events", "ha", SWITCH, "sound_events", restarts=True),
     Setting("voice_heard_sensor", "Voice heard sensor", "ha", SWITCH, "voice_heard_sensor", restarts=True),
@@ -236,6 +243,11 @@ HELP: dict[str, str] = {
                       "Assistant as a Knock event. The Echo reconnects to Home Assistant when this changes.",
     "sunrise_alarm_lead": "Minutes before an alarm that the ring starts slowly brightening, like a sunrise. 0 is off; "
                           "otherwise at least 5.",
+    "auto_restart_for_updates": "Restart by itself once an installed update is waiting and the Echo is idle, so "
+                                "the update takes effect without you restarting it.",
+    "auto_restart_when": "When idle restarts at the first idle moment; During Do not disturb also waits for quiet "
+                         "hours.",
+    "auto_restart_idle_time": "How long nothing plays, rings or listens before the restart.",
     "sound_events": "Recognises sounds such as a smoke alarm, glass breaking or a dog barking and reports them to "
                     "Home Assistant. The Echo reconnects when this changes.",
     "voice_heard_sensor": "A binary sensor that turns on when someone talks near the Echo, for presence automations. "

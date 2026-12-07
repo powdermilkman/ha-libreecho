@@ -24,6 +24,9 @@ DEFAULTS: dict[str, Any] = {
     "do_not_disturb_start": "22:00:00",
     "bluetooth_proxy": False,
     "ha_wake_word": "Okay Nabu",
+    "auto_restart_for_updates": True,
+    "auto_restart_when": "During Do not disturb",
+    "auto_restart_idle_time": 30.0,
 }
 STATES = {True: "on", False: "off"}
 
@@ -370,3 +373,18 @@ def test_every_setting_says_what_it_does():
     assert {s.id for s in SETTINGS} == set(HELP)
     assert all(HELP[s.id].strip() for s in SETTINGS)
     assert all(o.help.strip() for o in OPTIONS)
+
+
+async def test_restart_for_updates_follows_the_household(hass, house, setup_integration):
+    a = await house.add("echo-a", "02:00:00:00:0a:01")
+    b = await house.add("echo-b", "02:00:00:00:0a:02")
+    await setup_integration()
+    await settle(hass)
+    assert BY_ID["auto_restart_when"].options == ("When idle", "During Do not disturb")
+    sync(hass).async_set_household("auto_restart_when", "When idle")
+    sync(hass).async_set_household("auto_restart_idle_time", 15)
+    await settle(hass)
+    for echo in (a, b):
+        assert ("auto_restart_when", "When idle") in echo.calls
+        assert ("auto_restart_idle_time", 15.0) in echo.calls
+        assert echo.value("auto_restart_when") == "When idle"

@@ -111,6 +111,15 @@ def check_glow(name: str, colour: str, effect: str, brightness: int, minutes: in
         raise HomeAssistantError("Brightness is 1-100 and minutes 0-1440")
 
 
+def announces(hass: HomeAssistant, satellite: str) -> bool:
+    """True when an Assist satellite can speak announcements in its pipeline's voice."""
+    state = hass.states.get(satellite)
+    if state is None or state.state == "unavailable":
+        return False
+    features = state.attributes.get("supported_features") or 0
+    return bool(features & 1) and hass.services.has_service("assist_satellite", "announce")
+
+
 @dataclass
 class EchoAdapter(DeviceAdapter):
     """A LibreEcho Echo, through its ESPHome actions."""
@@ -127,8 +136,21 @@ class EchoAdapter(DeviceAdapter):
         return f"{self.node}_{action}"
 
     async def async_say(self, text: str) -> None:
-        # The Echo speaks this with its own voice, not Home Assistant's
-        # text-to-speech, so names are respelled here (pronounce.py).
+        # In the assistant's own voice: an announcement through the Echo's
+        # Assist satellite is spoken by its pipeline's text-to-speech, the
+        # same voice as its replies.
+        if self.satellite and announces(self.hass, self.satellite):
+            text = " ".join(text.split())[:TEXT_MAX]
+            if text:
+                await self.hass.services.async_call(
+                    "assist_satellite",
+                    "announce",
+                    {"entity_id": self.satellite, "message": text, "preannounce": False},
+                    blocking=True,
+                )
+            return
+        # Older firmware: the Echo speaks with its own built-in voice, not
+        # Home Assistant's, so names are respelled here (pronounce.py).
         text = " ".join(respeller(self.hass).respell(text).split())[:TEXT_MAX]
         if not text:
             return
@@ -273,6 +295,8 @@ def async_get_adapter(hass: HomeAssistant, device_id: str | None) -> DeviceAdapt
         ):
             if node and hass.services.has_service(ESPHOME_DOMAIN, f"{node}_{action}"):
                 caps.add(cap)
+        if satellite and announces(hass, satellite):
+            caps.add(SPEAK)
         if any(e.domain == "switch" and e.unique_id.lower().endswith("whisper_replies") for e in entities):
             caps.add(WHISPER)
         return EchoAdapter(

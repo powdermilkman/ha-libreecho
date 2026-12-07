@@ -340,3 +340,29 @@ async def test_plugin_tools_return_tool_results(hass, household):
     assert ok == llm.ToolResult(data={"person": None, "args": {}})
     assert failed == llm.ToolResult(data={"error": "Nope."}, error=True)
     report.assert_not_called()
+
+
+async def test_echo_speaks_in_its_pipeline_voice_when_it_can(hass, household):
+    """With an Assist satellite that announces, the Echo's speech uses the
+    pipeline's text-to-speech (the assistant's voice), not its built-in one."""
+    echo_calls = echo_actions(hass, "echo_kitchen")
+    sat_calls: list = []
+
+    @callback
+    def announce(call: ServiceCall) -> None:
+        sat_calls.append(dict(call.data))
+
+    hass.services.async_register("assist_satellite", "announce", announce)
+    entry = hass.config_entries.async_entries("esphome")[0] if hass.config_entries.async_entries("esphome") else None
+    sat = er.async_get(hass).async_get_or_create(
+        "assist_satellite", "esphome", "echo-kitchen-sat",
+        config_entry=entry, device_id=household.echo.device_id,
+    )
+    hass.states.async_set(sat.entity_id, "idle", {"supported_features": 3})
+    await hass.services.async_call(DOMAIN, "say", {"message": "Dinner", "device_id": household.echo.device_id}, blocking=True)
+    assert sat_calls == [{"entity_id": sat.entity_id, "message": "Dinner", "preannounce": False}]
+    assert not [c for c in echo_calls if c[0] == "announce"]
+
+    hass.states.async_set(sat.entity_id, "unavailable", {"supported_features": 3})
+    await hass.services.async_call(DOMAIN, "say", {"message": "Dinner", "device_id": household.echo.device_id}, blocking=True)
+    assert echo_calls[-1] == ("announce", {"text": "Dinner"})
