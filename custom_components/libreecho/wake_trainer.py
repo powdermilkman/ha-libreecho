@@ -156,13 +156,23 @@ class WakeTrainer:
     # -- the trainer -----------------------------------------------------------
 
     async def _get(self, url: str) -> bytes:
+        return (await self._get_final(url))[0]
+
+    async def _get_final(self, url: str) -> tuple[bytes, str]:
+        """The body and the address it really came from, after redirects."""
         session = async_get_clientsession(self.hass)
         async with session.get(url, timeout=HTTP_TIMEOUT) as response:
             response.raise_for_status()
-            body = await response.content.read(MODEL_MAX + 1)
-        if len(body) > MODEL_MAX:
-            raise HomeAssistantError(f"{url} is larger than a wake model can be")
-        return body
+            # content.read(n) returns only what has arrived so far, so read
+            # chunk by chunk to the end: hashing part of a model made the
+            # Echo refuse the whole file.
+            body = bytearray()
+            async for chunk in response.content.iter_chunked(65536):
+                body += chunk
+                if len(body) > MODEL_MAX:
+                    raise HomeAssistantError(f"{url} is larger than a wake model can be")
+            final = str(response.url)
+        return bytes(body), final
 
     async def _json(self, path: str) -> Any:
         return json.loads(await self._get(urljoin(self.url, path)))
@@ -188,12 +198,22 @@ class WakeTrainer:
         if row is None or not row.get("esphome_json_url"):
             _LOGGER.debug("The trainer has no microWakeWord model for %s yet", word)
             return None
-        manifest_url = rebase(str(row["esphome_json_url"]), self.url)
-        manifest = json.loads(await self._get(manifest_url))
+        manifest_body, manifest_url = await self._get_final(
+            rebase(str(row["esphome_json_url"]), self.url)
+        )
+        manifest = json.loads(manifest_body)
         if not isinstance(manifest, dict) or not manifest.get("model"):
             raise HomeAssistantError("The trainer's manifest names no model")
-        model_url = rebase(urljoin(manifest_url, str(manifest["model"])), self.url)
-        model = await self._get(model_url)
+        # The catalog's links redirect to the newest run's files, so a model
+        # named relative to the link (not the run) can be some other file. The
+        # Echo must fetch exactly the bytes hashed here: use the run's own model
+        # URL, else the model beside the manifest the redirect led to.
+        if row.get("model_url"):
+            model_url = rebase(str(row["model_url"]), self.url)
+        else:
+            model_url = rebase(urljoin(manifest_url, str(manifest["model"])), self.url)
+        model, model_url = await self._get_final(model_url)
+        model_url = rebase(model_url, self.url)
         return word, manifest, model_url, hashlib.sha256(model).hexdigest()
 
     # -- the Echos -------------------------------------------------------------
@@ -230,7 +250,10 @@ class WakeTrainer:
                 try:
                     await self._install(echo, word, manifest, model_url, sha)
                 except HomeAssistantError as err:
-                    _LOGGER.warning("Wake word %s was not installed on %s: %s", word, echo.name, err)
+                    _LOGGER.warning(
+                        "Wake word %s was not installed on %s: %s (model %s, SHA-256 %s)",
+                        word, echo.name, err, model_url, sha,
+                    )
                     continue
                 self._installed[echo.device_id] = sha
                 self._store.async_delay_save(lambda: {"installed": self._installed}, 5)

@@ -244,3 +244,71 @@ async def test_no_trainer_no_switch(hass, echoes, setup_integration):
     await setup_integration()
     assert hass.data[DOMAIN]["wake_trainer"] is None
     assert er.async_get(hass).async_get_entity_id("switch", DOMAIN, f"{echo.device_id}-wake_word_updates") is None
+
+
+async def test_whole_model_is_hashed_when_it_arrives_in_parts(hass, monkeypatch):
+    """A model that arrives over several reads is hashed whole, as the Echo hashes it."""
+    import asyncio
+    from unittest.mock import MagicMock
+
+    from aiohttp.streams import StreamReader
+    from yarl import URL
+
+    model = bytes(range(256)) * 600
+    stream = StreamReader(MagicMock(_reading_paused=False), limit=2**16)
+
+    async def arrive() -> None:
+        for start in range(0, len(model), 10000):
+            stream.feed_data(model[start : start + 10000])
+            await asyncio.sleep(0)
+        stream.feed_eof()
+
+    class Response:
+        url = URL(f"{TRAINER}/api/wake_word_library/hey_subtlety/runs/1/artifacts/hey_subtlety.tflite")
+        content = stream
+
+        def raise_for_status(self) -> None:
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc) -> None:
+            pass
+
+    session = MagicMock()
+    session.get = MagicMock(return_value=Response())
+    monkeypatch.setattr(wake_trainer, "async_get_clientsession", lambda hass: session)
+    trainer = wake_trainer.WakeTrainer(hass, TRAINER, None)
+    feeder = asyncio.create_task(arrive())
+    body, final = await trainer._get_final(f"{TRAINER}/api/trained_wake_words/hey_subtlety.tflite")
+    await feeder
+    assert body == model
+    assert final.endswith("/runs/1/artifacts/hey_subtlety.tflite")
+
+
+async def test_the_runs_own_model_url_is_preferred(hass, echoes, monkeypatch, aioclient_mock):
+    echo, sat, installs, deletes = await kitchen(hass, echoes, monkeypatch)
+    trainer = await setup(hass)
+    model = b"run model" * 200
+    trainer_api(aioclient_mock, b"some other file" * 200)
+    run = "/api/wake_word_library/hey_subtlety/runs/7/artifacts/hey_subtlety.tflite"
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{TRAINER}/api/auto_train", json={"config": {"wake_phrase": "Hey Subtlety"}})
+    aioclient_mock.get(
+        f"{TRAINER}/api/trained_wake_words/catalog",
+        json={
+            "wake_words": [
+                {
+                    "key": "hey_subtlety",
+                    "esphome_json_url": "http://172.17.0.2:8789/api/trained_wake_words/hey_subtlety.esphome.json",
+                    "model_url": f"http://172.17.0.2:8789{run}",
+                }
+            ]
+        },
+    )
+    aioclient_mock.get(f"{TRAINER}/api/trained_wake_words/hey_subtlety.esphome.json", json=MANIFEST)
+    aioclient_mock.get(f"{TRAINER}{run}", content=model)
+    await trainer.async_check()
+    assert installs[0]["model_url"] == f"{TRAINER}{run}"
+    assert installs[0]["sha256"] == hashlib.sha256(model).hexdigest()
