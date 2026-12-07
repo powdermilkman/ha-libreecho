@@ -80,6 +80,7 @@ GROUPS = (
     ("dnd", "Do not disturb"),
     ("buttons", "Buttons and knocks"),
     ("alarms", "Alarms"),
+    ("updates", "Updates"),
     ("ha", "Home Assistant extras"),
 )
 
@@ -179,6 +180,15 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("sunrise_alarm_lead", "Sunrise alarm lead", "alarms", NUMBER, "sunrise_alarm_lead",
             min=0, max=30, step=1, unit="min",
             description="Minutes the ring brightens before an alarm (0 is off, at least 5 otherwise)."),
+    # Updates (firmware keys 238-240)
+    Setting("auto_restart_for_updates", "Restart to finish updates", "updates", SWITCH, "auto_restart_for_updates",
+            description="Restart by itself once an installed update is waiting and the Echo is idle."),
+    Setting("auto_restart_when", "Restart when", "updates", SELECT, "auto_restart_when",
+            options=("When idle", "During Do not disturb"),
+            description="During Do not disturb waits for quiet hours as well as idle time."),
+    Setting("auto_restart_idle_time", "Idle time first", "updates", NUMBER, "auto_restart_idle_time",
+            min=5, max=240, step=1, unit="min",
+            description="How long nothing plays, rings or listens before the restart."),
     # Home Assistant extras (each makes the Echo reconnect when changed)
     Setting("sound_events", "Sound events", "ha", SWITCH, "sound_events", restarts=True),
     Setting("voice_heard_sensor", "Voice heard sensor", "ha", SWITCH, "voice_heard_sensor", restarts=True),
