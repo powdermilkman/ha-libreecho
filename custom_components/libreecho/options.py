@@ -65,8 +65,12 @@ OPTION_GROUPS = (
 )
 
 OPTIONS: tuple[Option, ...] = (
-    Option(CONF_STT_ENTITY, "Speech-to-text engine", "voice", ("stt",)),
-    Option(CONF_AGENT, "Conversation agent", "voice", AGENTS),
+    Option(CONF_STT_ENTITY, "Speech-to-text engine", "voice", ("stt",),
+           "The speech-to-text engine you normally use. LibreEcho's \"Voice ID speech-to-text\" listens in to "
+           "work out who is speaking and passes the audio on to it."),
+    Option(CONF_AGENT, "Conversation agent", "voice", AGENTS,
+           "The conversation agent you normally use. LibreEcho's \"Speaker-aware assistant\" tells it who is "
+           "speaking and hands each request to it. Best with Device control only."),
     Option(CONF_TTS_ENTITY, "Text-to-speech engine (for saying names right)", "voice", ("tts",),
            "Optional. Adds a \"Names said right\" engine that says each person's name the way it's "
            "spelled under \"Say it as\" on the Voices tab. Choose it as your voice assistant's text-to-speech."),
@@ -82,8 +86,10 @@ OPTIONS: tuple[Option, ...] = (
            "model and are deleted straight after."),
     Option(CONF_HOUSEHOLD_CALENDARS, "Household calendars", "calendars", ("calendar",),
            "Events on these calendars become household notifications.", multiple=True),
-    Option(CONF_BROWSER_URL, "Browser add-on address", "browser", "url"),
-    Option(CONF_BROWSER_TOKEN, "Browser add-on token", "browser", "secret"),
+    Option(CONF_BROWSER_URL, "Browser add-on address", "browser", "url",
+           "Only needed without Home Assistant OS: where the LibreEcho Browser add-on's API answers."),
+    Option(CONF_BROWSER_TOKEN, "Browser add-on token", "browser", "secret",
+           "The add-on's API token (kept in the add-on's /data/api_token). It is never shown here once saved."),
     Option(CONF_WAKE_TRAINER_URL, "Trainer address", "trainer", "url",
            "A microWakeWord trainer, for example http://192.168.1.127:8789. Each new version it trains is "
            "installed on every Echo whose \"Wake word updates\" switch is on. Send the Echos' clips to the "

@@ -25,6 +25,11 @@
     .s-error{color:var(--auth-danger);min-height:1em}
     .s-badge{font-size:12px;padding:2px 8px;border-radius:9px;border:1px solid var(--auth-line);color:var(--auth-muted);white-space:nowrap}
     .s-badge.own{border-color:var(--auth-cyan);color:var(--auth-cyan)}
+    .s-help{position:relative;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;margin-left:2px;vertical-align:-3px;border:1.5px solid currentColor;border-radius:50%;background:none;color:var(--auth-muted);font:700 11px/1 system-ui,sans-serif;cursor:help}
+    .s-help:hover,.s-help:focus-visible{color:var(--auth-cyan);outline:none}
+    .s-tip{display:none;position:absolute;left:-8px;top:calc(100% + 8px);z-index:10;width:max-content;max-width:min(300px,70vw);padding:9px 11px;border:1px solid var(--auth-line);border-radius:10px;background:var(--auth-panel-2);color:var(--auth-text);box-shadow:0 6px 22px rgba(0,0,0,.25);font:400 13px/1.4 system-ui,sans-serif;text-align:left;white-space:normal;cursor:auto}
+    .s-help:hover .s-tip,.s-help:focus .s-tip{display:block}
+    .room-card{overflow:visible}
     .s-tabs{display:flex;gap:6px;margin:18px 0 0}
     .s-tabs button{flex:1 1 0;padding:10px 12px;border:1px solid var(--auth-line);border-radius:12px;background:var(--auth-panel);color:var(--auth-text);font:inherit;font-weight:700;cursor:pointer;opacity:.7}
     .s-tabs button[aria-selected=true]{background:var(--auth-panel-2);opacity:1;border-color:var(--auth-cyan)}

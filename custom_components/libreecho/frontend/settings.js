@@ -40,6 +40,24 @@
     return String(value);
   }
 
+  /* A circled question mark that shows what a setting does on hover, focus or tap. */
+  let tipCount = 0;
+  function helpIcon(text) {
+    if (!text) return null;
+    const id = 's-tip-' + (++tipCount);
+    const tip = el('span', { className: 's-tip', id, textContent: text });
+    tip.setAttribute('role', 'tooltip');
+    const button = el('button', { className: 's-help', type: 'button', textContent: '?' }, [tip]);
+    button.setAttribute('aria-label', 'What this does');
+    button.setAttribute('aria-describedby', id);
+    button.onclick = e => { e.preventDefault(); button.focus(); };
+    return button;
+  }
+
+  function labelWith(text, help, extra) {
+    return el('span', { className: 's-label' }, [text, ' ', helpIcon(help), extra ? ' ' : null, extra || null]);
+  }
+
   function same(a, b) {
     if (typeof a === 'number' || typeof b === 'number') return Math.abs(Number(a) - Number(b)) < 1e-6;
     return a === b;
@@ -105,9 +123,8 @@
       notes.push(el('span', { textContent: 'Used when the equalizer is Custom. ' }));
     }
     if (setting.restarts) notes.push(el('span', { textContent: 'Each Echo reconnects to Home Assistant when this changes. ' }));
-    if (setting.description) notes.push(el('span', { textContent: setting.description }));
     return el('div', { className: 's-row' }, [
-      el('span', { className: 's-label', textContent: setting.label }),
+      labelWith(setting.label, setting.description),
       control(setting, setting.household, v => ws({ type: 'libreecho/settings/set', setting: setting.id, value: v })),
       notes.length ? el('div', { className: 's-note' }, notes) : null
     ]);
@@ -116,7 +133,7 @@
   function echoRow(echo, setting) {
     if (echo.missing.includes(setting.id)) {
       return el('div', { className: 's-row' }, [
-        el('span', { className: 's-label', textContent: setting.label }),
+        labelWith(setting.label, setting.description),
         el('span', { className: 's-badge', textContent: 'Not on this firmware' })
       ]);
     }
@@ -138,7 +155,7 @@
     if (!applies(echo, setting.id)) note.push(el('span', { textContent: ' Used when the equalizer is Custom.' }));
     const shown = value === null || value === undefined ? (own ? echo.own[setting.id] : setting.household) : value;
     return el('div', { className: 's-row' }, [
-      el('span', { className: 's-label' }, [setting.label, ' ', own ? el('span', { className: 's-badge own', textContent: 'Own' }) : null]),
+      labelWith(setting.label, setting.description, own ? el('span', { className: 's-badge own', textContent: 'Own' }) : null),
       control(setting, shown, v => {
         if (!own && same(v, setting.household)) return;
         ws({ type: 'libreecho/settings/set', device_id: echo.device_id, setting: setting.id, value: v });
@@ -314,9 +331,10 @@
         const input = optionControl(f);
         input.id = id;
         card.append(el('div', { className: 'o-field' }, [
-          el(f.multiple ? 'span' : 'label', { className: 's-label', htmlFor: id, textContent: f.label }),
-          input,
-          f.help ? el('span', { className: 'room-note', textContent: f.help }) : null
+          el('span', { className: 's-label' }, [
+            el(f.multiple ? 'span' : 'label', { htmlFor: id, textContent: f.label }), ' ', helpIcon(f.help)
+          ]),
+          input
         ]));
       }
       box.append(card);
