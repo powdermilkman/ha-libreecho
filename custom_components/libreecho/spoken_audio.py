@@ -55,6 +55,7 @@ _LOGGER = logging.getLogger(__name__)
 
 ACTION = "set_spoken_audio"
 PLAYING = {"playing", "buffering"}
+PAUSED = {"paused", "idle"}
 # Words that mark spoken audio in a player's content id, content type, app or
 # source, whichever service it came from: Music Assistant ("library://audiobook/",
 # "<provider>://podcast_episode/"), Spotify ("spotify:episode:", type "podcast"),
@@ -70,6 +71,10 @@ def is_spoken(state: State | None) -> bool:
     if state is None or state.state not in PLAYING:
         return False
     return any(SPOKEN_WORDS.search(str(state.attributes.get(f) or "")) for f in SPOKEN_FIELDS)
+
+
+def _content(state: State | None) -> str | None:
+    return state.attributes.get("media_content_id") if state is not None else None
 
 
 def spoken_player(hass: HomeAssistant, device_id: str) -> str | None:
@@ -98,6 +103,7 @@ class SpokenAudio:
         self._unsub: list = []
         self.pause_enabled: dict[str, bool] = {}  # device id -> switch; missing is on
         self._paused: dict[str, str] = {}  # device id -> player paused for its request
+        self._paused_item: dict[str, str | None] = {}  # player -> content id it was reading
         self._touched: set[str] = set()  # paused players someone else has since controlled
         # Context ids of our own recent pause and play calls. Kept after the call
         # returns: the bus hands the call event to listeners later.
@@ -170,6 +176,7 @@ class SpokenAudio:
             if player is None:
                 return
             self._paused[device_id] = player
+            self._paused_item[player] = _content(self.hass.states.get(player))
             self._touched.discard(player)
             self.hass.async_create_task(self._call(player, "media_pause"), "libreecho pause book")
         elif new.state == "idle" and device_id in self._paused:
@@ -178,7 +185,15 @@ class SpokenAudio:
                 self._touched.discard(player)
                 return
             state = self.hass.states.get(player)
-            if state is not None and state.state == "paused":
+            item = self._paused_item.pop(player, None)
+            # Music Assistant's Sendspin player reports "idle", not "paused",
+            # after a pause. Either is fine as long as it still holds the same
+            # book; anything else means the request changed what plays.
+            if (
+                state is not None
+                and state.state in PAUSED
+                and (item is None or _content(state) == item)
+            ):
                 self.hass.async_create_task(self._call(player, "media_play"), "libreecho resume book")
 
     @callback
