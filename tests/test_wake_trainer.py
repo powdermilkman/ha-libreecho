@@ -18,6 +18,7 @@ from custom_components.libreecho import wake_trainer
 from custom_components.libreecho.const import CONF_WAKE_TRAINER_URL, DOMAIN
 from custom_components.libreecho.wake_trainer import (
     echo_manifest,
+    version_label,
     is_version_of,
     rebase,
     trainer_word_key,
@@ -54,6 +55,13 @@ def test_rebase_keeps_the_configured_address():
         rebase("http://172.17.0.2:8789/api/trained_wake_words/a.tflite?v=1", TRAINER + "/")
         == "http://192.168.1.127:8789/api/trained_wake_words/a.tflite?v=1"
     )
+
+
+def test_each_version_gets_its_own_name():
+    row = {"calibration_generated_at": "2026-12-06T19:52:58.706772+00:00"}
+    assert version_label("hey subtlety", row, "fe0cdc37" + "0" * 56) == "hey subtlety (Dec 6 19:52)"
+    assert version_label("hey subtlety", {}, "fe0cdc37" + "0" * 56) == "hey subtlety (fe0cdc37)"
+    assert version_label("hey subtlety", {"calibration_generated_at": "soon"}, "ab" * 32) == "hey subtlety (abababab)"
 
 
 def test_manifest_names_the_echo_file():
@@ -177,7 +185,7 @@ async def test_new_versions_install_and_old_ones_go(hass, echoes, monkeypatch, a
     assert installs == [
         {
             "name": v1,
-            "manifest": echo_manifest(MANIFEST, v1),
+            "manifest": echo_manifest({**MANIFEST, "wake_word": f"Hey Subtlety ({sha[:8]})"}, v1),
             "model_url": f"{TRAINER}/api/trained_wake_words/hey_subtlety.tflite",
             "sha256": sha,
             "select": False,
