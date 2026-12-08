@@ -399,3 +399,50 @@ async def test_music_style_is_a_household_setting(hass, house, setup_integration
     await settle(hass)
     assert a.calls == [("music_style", "Tide")]
     assert a.value("music_style") == "Tide"
+
+
+async def test_managed_settings_are_hidden_from_device_pages(hass, house, setup_integration, hass_ws_client):
+    a = await house.add("echo-a", "02:00:00:00:30:01")
+    reg = er.async_get(hass)
+    other = reg.async_get_or_create(
+        "switch", "esphome", f"{a.mac}/0/switch/Do not disturb",
+        config_entry=hass.config_entries.async_get_entry(reg.async_get(a.entities["ducking_level"]).config_entry_id),
+        device_id=a.device_id,
+    )
+    await setup_integration()
+    await settle(hass)
+    hidden = er.RegistryEntryHider.INTEGRATION
+    assert all(reg.async_get(e).hidden_by == hidden for e in a.entities.values())
+    assert reg.async_get(other.entity_id).hidden_by is None, "only the settings this tab manages"
+    # Still settable.
+    sync(hass).async_set_household("idle_light", "Off")
+    await settle(hass)
+    assert a.value("idle_light") == "Off"
+
+    # Shown again by a person: stays shown, even after a reload.
+    reg.async_update_entity(a.entities["ducking_level"], hidden_by=None)
+    await settle(hass)
+    entry = hass.config_entries.async_entries("libreecho")[0]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass)
+    assert reg.async_get(a.entities["ducking_level"]).hidden_by is None
+    assert reg.async_get(a.entities["listen_tone"]).hidden_by == hidden
+
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "libreecho/settings/hide", "hide": False})
+    reply = await client.receive_json()
+    assert reply["success"] and reply["result"]["hide"] is False
+    assert all(reg.async_get(e).hidden_by is None for e in a.entities.values())
+    await client.send_json_auto_id({"type": "libreecho/settings/hide", "hide": True})
+    assert (await client.receive_json())["success"]
+    assert reg.async_get(a.entities["listen_tone"]).hidden_by == hidden
+
+
+async def test_hidden_by_a_person_is_left_alone(hass, house, setup_integration):
+    a = await house.add("echo-a", "02:00:00:00:31:01")
+    reg = er.async_get(hass)
+    reg.async_update_entity(a.entities["listen_tone"], hidden_by=er.RegistryEntryHider.USER)
+    await setup_integration()
+    await settle(hass)
+    sync(hass).async_set_hide(False)
+    assert reg.async_get(a.entities["listen_tone"]).hidden_by == er.RegistryEntryHider.USER
