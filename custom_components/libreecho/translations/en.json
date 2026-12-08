@@ -365,6 +365,108 @@
           "description": "Make the Echos picked follow the household again for this setting."
         }
       }
+    },
+    "set_alarm": {
+      "name": "Set alarm",
+      "description": "Add a wake-up alarm to a voice device. On an Echo the alarm lives on the Echo, so it rings even if Home Assistant is down; other devices ring through Home Assistant. Returns the alarm's tag.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The Echo or voice satellite that rings."
+        },
+        "time": {
+          "name": "Time",
+          "description": "Time of day (HH:MM). Without days it rings once, at the next such time."
+        },
+        "at": {
+          "name": "Date and time",
+          "description": "Ring once at this date and time instead of a time of day."
+        },
+        "days": {
+          "name": "Days",
+          "description": "Repeat on these days. Leave empty for a one-time alarm."
+        },
+        "label": {
+          "name": "Label",
+          "description": "A short name, said and shown with the alarm."
+        },
+        "sound": {
+          "name": "Sound",
+          "description": "auto: the Echo's ring; beep: always the plain ring; music: play media through Music Assistant, with the ring as a fallback."
+        },
+        "media": {
+          "name": "Music",
+          "description": "What a music alarm plays (a Music Assistant name or URI). Empty uses the person's own choice."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Whose alarm it is (their briefing, make sure I'm up, away pause)."
+        },
+        "lights": {
+          "name": "Room lights",
+          "description": "off, sunrise (brighten the room's lights before it rings) or blink (flash them while it rings)."
+        },
+        "make_sure_up": {
+          "name": "Make sure I'm up",
+          "description": "Ring again if there is no sign of the person getting up after it is stopped."
+        },
+        "briefing": {
+          "name": "Briefing",
+          "description": "Speak the good-morning briefing once it is stopped. Leave out to follow the person's own setting."
+        },
+        "skip_days_off": {
+          "name": "Skip days off",
+          "description": "Don't ring on days off (Workday sensor or days-off calendar on the Alarms tab)."
+        }
+      }
+    },
+    "cancel_alarm": {
+      "name": "Cancel alarm",
+      "description": "Delete an alarm by its tag.",
+      "fields": {
+        "tag": {
+          "name": "Tag",
+          "description": "The alarm's tag, from set_alarm or the Alarms tab."
+        }
+      }
+    },
+    "skip_alarm": {
+      "name": "Skip alarm",
+      "description": "Skip only the next ring of a repeating alarm (a one-time alarm is cancelled). With skip off, the skip is undone.",
+      "fields": {
+        "tag": {
+          "name": "Tag",
+          "description": "The alarm's tag."
+        },
+        "skip": {
+          "name": "Skip",
+          "description": "Off undoes a skip."
+        }
+      }
+    },
+    "snooze_alarm": {
+      "name": "Snooze alarm",
+      "description": "Snooze the alarm ringing on a device.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Where it rings."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "How long (devices Home Assistant runs only; an Echo uses its Snooze length setting)."
+        }
+      }
+    },
+    "stop_alarm": {
+      "name": "Stop alarm",
+      "description": "Stop the alarm ringing on a device. It stays set for next time.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Where it rings."
+        }
+      }
     }
   }
 }

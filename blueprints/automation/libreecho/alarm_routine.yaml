@@ -1,0 +1,71 @@
+blueprint:
+  name: LibreEcho alarm routine
+  description: >-
+    Run actions around a LibreEcho wake-up alarm: before it rings ("get ready",
+    for example warm the bathroom or start the coffee), when it rings, when it
+    is stopped, or once make sure I'm up sees the person moving. Each LibreEcho
+    alarm fires a libreecho_alarm event; this blueprint picks the ones you want.
+  domain: automation
+  author: LibreEcho
+  source_url: https://github.com/powdermilkman/ha-libreecho/blob/main/blueprints/automation/libreecho/alarm_routine.yaml
+  input:
+    moment:
+      name: When
+      description: >-
+        soon: the Alarms tab's "get ready" minutes before it rings. ringing,
+        snoozed, stopped, missed: as the alarm does. up: make sure I'm up saw
+        them moving. not_up: it is ringing again because nobody moved.
+      default: soon
+      selector:
+        select:
+          options:
+            - soon
+            - ringing
+            - snoozed
+            - stopped
+            - missed
+            - up
+            - not_up
+    person:
+      name: Person
+      description: Only this person's alarms. Leave empty for everyone's.
+      default: ""
+      selector:
+        entity:
+          domain: person
+    area:
+      name: Area
+      description: Only alarms in this area. Leave empty for every area.
+      default: ""
+      selector:
+        area:
+    include_naps:
+      name: Include naps
+      default: false
+      selector:
+        boolean:
+    actions:
+      name: Actions
+      description: >-
+        What to do. The alarm is in trigger.event.data: person, area_id,
+        device_id, label, time, minutes (for soon).
+      selector:
+        action: {}
+mode: queued
+max: 10
+trigger:
+  - platform: event
+    event_type: libreecho_alarm
+    event_data:
+      type: !input moment
+variables:
+  person: !input person
+  area: !input area
+  include_naps: !input include_naps
+condition:
+  - condition: template
+    value_template: >-
+      {{ (person in ['', none] or trigger.event.data.person_entity_id == person)
+         and (area in ['', none] or trigger.event.data.area_id == area)
+         and (include_naps or trigger.event.data.kind != 'nap') }}
+action: !input actions

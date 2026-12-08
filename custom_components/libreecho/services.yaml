@@ -221,3 +221,100 @@ set_setting:
       default: false
       selector:
         boolean:
+set_alarm:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+    time:
+      example: "07:30"
+      selector:
+        time:
+    at:
+      selector:
+        datetime:
+    days:
+      selector:
+        select:
+          multiple: true
+          options:
+            - mon
+            - tue
+            - wed
+            - thu
+            - fri
+            - sat
+            - sun
+    label:
+      selector:
+        text:
+    sound:
+      default: auto
+      selector:
+        select:
+          options:
+            - auto
+            - beep
+            - music
+    media:
+      selector:
+        text:
+    person:
+      selector:
+        entity:
+          domain: person
+    lights:
+      default: "off"
+      selector:
+        select:
+          options:
+            - "off"
+            - sunrise
+            - blink
+    make_sure_up:
+      default: false
+      selector:
+        boolean:
+    briefing:
+      selector:
+        boolean:
+    skip_days_off:
+      default: false
+      selector:
+        boolean:
+cancel_alarm:
+  fields:
+    tag:
+      required: true
+      selector:
+        text:
+skip_alarm:
+  fields:
+    tag:
+      required: true
+      selector:
+        text:
+    skip:
+      default: true
+      selector:
+        boolean:
+snooze_alarm:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+    minutes:
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: min
+          mode: box
+stop_alarm:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:

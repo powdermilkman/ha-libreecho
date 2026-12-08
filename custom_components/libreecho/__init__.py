@@ -5,7 +5,8 @@ Home Assistant area in step, asks in Repairs when an Echo has no room, serves
 the phone-microphone Room EQ page over Home Assistant's own address, moves
 Music Assistant playback after the people who ask it to follow them, sets up
 intercom calls between Echos ("call the kitchen"), keeps one set of settings for
-every Echo in the house (each Echo can keep its own), and (once turned on in the
+every Echo in the house (each Echo can keep its own), runs wake-up alarms (on
+the Echo itself, or in Home Assistant for other voice devices), and (once turned on in the
 Voices page) works out who is speaking and passes on reminders left for them.
 """
 
@@ -21,6 +22,13 @@ from homeassistant.helpers import intent
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_interval
 
+from .alarm_api import (
+    async_setup_alarm_services,
+    async_setup_alarm_ws,
+    async_unload_alarm_services,
+)
+from .alarm_intents import ALARM_INTENTS, ALL_HANDLERS as ALARM_HANDLERS
+from .alarms import Alarms
 from .builtin import builtin_plugins
 from .const import CONF_WAKE_TRAINER_URL, CONF_WAKE_TRAINER_WORD, DOMAIN
 from .inbox import Inbox
@@ -54,6 +62,7 @@ from .speaker.embedder import Embedder
 from .speaker.manager import SpeakerID
 from .speaker.store import SpeakerStore
 from .voices import async_setup_voices
+from .wake import WakeRoutine
 from .wake_trainer import WakeTrainer
 
 PLATFORMS = [
@@ -113,6 +122,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
     inbox = Inbox(hass, reminders)
     hass.data[DOMAIN]["inbox"] = inbox
     intent.async_register(hass, ReadInboxIntent())
+    alarms = Alarms(hass)
+    await alarms.async_load()
+    hass.data[DOMAIN]["alarms"] = alarms
+    wake = WakeRoutine(hass, alarms)
+    hass.data[DOMAIN]["wake"] = wake
+    for handler in ALARM_HANDLERS:
+        intent.async_register(hass, handler())
 
     async def clean(_now) -> None:
         await store.async_clean()
@@ -133,9 +149,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
     async_setup_intercom(hass)
     async_setup_services(hass)
     async_setup_settings_service(hass)
+    async_setup_alarm_services(hass)
     if not hass.data[DOMAIN].get("settings_ws"):
         async_setup_settings_ws(hass)
         async_setup_options_ws(hass)
+        async_setup_alarm_ws(hass)
         hass.data[DOMAIN]["settings_ws"] = True
     settings.async_start()
     if not hass.data[DOMAIN].get("plugins_ws"):
@@ -146,6 +164,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
     await host.async_discover()
     inbox.async_start()
     spoken.async_start()
+    wake.async_start()
+    alarms.async_start()
     if trainer is not None:
         trainer.async_start()
 
@@ -185,6 +205,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -
     intent.async_remove(hass, INTENT_SLEEP)
     intent.async_remove(hass, INTENT_SLEEP_CANCEL)
     intent.async_remove(hass, INTENT_READ_INBOX)
+    for name in ALARM_INTENTS:
+        intent.async_remove(hass, name)
+    hass.data[DOMAIN].pop("wake").async_stop()
+    alarms: Alarms = hass.data[DOMAIN].pop("alarms")
+    alarms.async_stop()
+    await alarms.async_flush()
+    async_unload_alarm_services(hass)
     hass.data[DOMAIN].pop("inbox").async_stop()
     await hass.data[DOMAIN].pop("sleep").async_stop()
     reminders: ReminderStore = hass.data[DOMAIN].pop("reminders")
