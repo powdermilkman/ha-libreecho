@@ -221,6 +221,46 @@ is empty it uses research, background or voice only if that one is such an entit
 `blueprints/script/libreecho/person_tool.yaml` adds a `person` field the assistant fills in
 from voice ID.
 
+## Wake-up alarms
+
+"Wake me at 6:30 on weekdays", "wake me in 20 minutes", "what alarms are set?", "skip
+tomorrow's alarm", "snooze" and "stop" work on any voice device (the assistant gets five
+tools for them). An alarm set by voice belongs to whoever voice ID hears. The **Alarms**
+tab lists every alarm in the house and adds, changes, skips or deletes them; the
+`libreecho.set_alarm`, `cancel_alarm`, `skip_alarm`, `snooze_alarm` and `stop_alarm`
+actions do the same from automations.
+
+- On an Echo whose firmware has wake-up alarms (LibreEcho-UI keys 250-259) the alarm lives
+  on the Echo, so it rings with Wi-Fi or Home Assistant down. The Echo has its own alarm
+  volume, a gentle ramp and snooze length (household settings, Alarms group).
+- Anywhere else (Voice PE, older Echo firmware) Home Assistant runs it: the device plays a
+  ring (or says the time) every 20 s until stopped, snoozed, or 5 minutes pass.
+- **Music alarms** start the alarm's music (or the person's own choice) through Music
+  Assistant on that device; if nothing plays within 10 s the Echo rings instead, and after
+  3 minutes of music it switches to the ring.
+- **Room lights**: *Sunrise* brightens the lights in the alarm's area, warm to bright, over
+  the sunrise lead (15 min) before it rings; *Blink* flashes them while it rings.
+- **Good-morning briefing** (per person, off by default): once the alarm is stopped, the
+  voice model speaks a short briefing there. Each person can write their own prompt; the
+  default asks for the time, weather, today's calendar and waiting reminders.
+- **Make sure I'm up**: after it is stopped, watch for 10 minutes for the person's room
+  sensor (for example Bermuda's area sensor for their phone) to leave the room, or motion
+  in another area. With neither it rings again, on the voice device in the room they are in
+  now, up to 2 times.
+- **Skips**: "skip next" for one ring, *skip days off* per alarm (a Workday sensor or a
+  days-off calendar with all-day events), and *away pause* (nobody it belongs to is home;
+  everyone for shared alarms). An Echo alarm that should not ring is taken off the Echo
+  20 minutes before and put back afterwards.
+- **Calendar alarms**: pick a calendar, words in the title and minutes before; each match in
+  the next 48 hours becomes a one-time alarm, checked every 15 minutes, and moves when the
+  event moves.
+- **Missed alarms**: an alarm that rang out unanswered tells its person on their phone (or as
+  a Home Assistant notification).
+- Every alarm fires `libreecho_alarm` events: `soon` (30 minutes before, set on the tab),
+  `ringing`, `snoozed`, `stopped`, `missed`, `up` and `not_up`. The blueprint
+  `blueprints/automation/libreecho/alarm_routine.yaml` runs your own actions on them, for
+  example warming the bathroom before the alarm.
+
 ## Audiobooks (built-in plugin)
 
 "Play my audiobook" resumes the book the speaker listened to last, from their own place in

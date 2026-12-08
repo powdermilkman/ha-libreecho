@@ -178,6 +178,11 @@ SETTINGS: tuple[Setting, ...] = (
     # Alarms
     Setting("sunrise_alarm_lead", "Sunrise alarm lead", "alarms", NUMBER, "sunrise_alarm_lead",
             min=0, max=30, step=1, unit="min"),
+    # Wake-up alarms (firmware keys 256-258)
+    Setting("alarm_volume", "Alarm volume", "alarms", NUMBER, "alarm_volume", min=0, max=100, step=1, unit="%"),
+    Setting("alarm_volume_ramp", "Alarm volume ramp", "alarms", NUMBER, "alarm_volume_ramp",
+            min=0, max=300, step=1, unit="s"),
+    Setting("snooze_length", "Snooze length", "alarms", NUMBER, "snooze_length", min=1, max=30, step=1, unit="min"),
     # Updates (firmware keys 238-240)
     Setting("auto_restart_for_updates", "Restart to finish updates", "updates", SWITCH, "auto_restart_for_updates"),
     Setting("auto_restart_when", "Restart when", "updates", SELECT, "auto_restart_when",
@@ -249,6 +254,10 @@ HELP: dict[str, str] = {
                       "Assistant as a Knock event. The Echo reconnects to Home Assistant when this changes.",
     "sunrise_alarm_lead": "Minutes before an alarm that the ring starts slowly brightening, like a sunrise. 0 is off; "
                           "otherwise at least 5.",
+    "alarm_volume": "How loud alarms ring, whatever the Echo's volume is. 0 keeps the Echo's own volume.",
+    "alarm_volume_ramp": "Seconds an alarm takes to rise from quiet to the alarm volume. 0 rings at full "
+                         "volume straight away.",
+    "snooze_length": "Minutes a snooze lasts (Action button, Home Assistant's Snooze button, or by voice).",
     "auto_restart_for_updates": "Restart by itself once an installed update is waiting and the Echo is idle, so "
                                 "the update takes effect without you restarting it.",
     "auto_restart_when": "When idle restarts at the first idle moment; During Do not disturb also waits for quiet "

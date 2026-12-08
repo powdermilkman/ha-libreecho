@@ -20,6 +20,11 @@ INTENTS = {
     "LibreEchoSleepTimer": "Set a sleep timer",
     "LibreEchoSleepTimerCancel": "Cancel the sleep timer",
     "LibreEchoReadInbox": "Read the notifications",
+    "LibreEchoSetAlarm": "Set an alarm",
+    "LibreEchoListAlarms": "List the alarms",
+    "LibreEchoCancelAlarm": "Cancel or skip an alarm",
+    "LibreEchoSnoozeAlarm": "Snooze the alarm",
+    "LibreEchoStopAlarm": "Stop the alarm",
 }
 
 

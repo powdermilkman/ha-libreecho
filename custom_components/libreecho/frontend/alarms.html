@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Alarms · LibreEcho</title>
+  <link rel="stylesheet" href="auth.css">
+  <link rel="stylesheet" href="room-eq.css">
+  <style>
+    .a-row{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--auth-line)}
+    .a-row:first-child{border-top:0}
+    .a-time{font-size:28px;font-weight:750;letter-spacing:-.03em;min-width:92px;font-variant-numeric:tabular-nums}
+    .a-body{flex:1;display:grid;gap:3px;min-width:0}
+    .a-meta{color:var(--auth-muted);font-size:13px}
+    .a-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+    .a-chip{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--auth-line);color:var(--auth-muted)}
+    .a-chip.on{color:var(--auth-text)}
+    .a-chip.warn{color:#ffd27a;border-color:rgba(255,210,122,.5)}
+    .a-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+    .a-btn{padding:8px 12px;border:1px solid var(--auth-line);border-radius:12px;background:var(--auth-panel-2);color:var(--auth-text);font:inherit;font-weight:700;cursor:pointer}
+    .a-btn.main{background:var(--auth-green);color:#07130c;border-color:transparent}
+    .a-btn.bad{color:var(--auth-danger)}
+    .a-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:10px 0}
+    .a-field{display:grid;gap:5px;font-size:14px}
+    .a-field span{font-weight:700}
+    .a-field input,.a-field select,.a-field textarea{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--auth-line);border-radius:10px;background:var(--auth-panel);color:var(--auth-text);font:inherit}
+    .a-field textarea{min-height:90px;resize:vertical}
+    .a-check{display:flex;gap:8px;align-items:center;font-size:14px}
+    .a-days{display:flex;flex-wrap:wrap;gap:6px}
+    .a-days label{display:flex;gap:4px;align-items:center;padding:4px 8px;border:1px solid var(--auth-line);border-radius:999px;font-size:13px}
+    .a-empty{color:var(--auth-muted)}
+    .a-error{color:var(--auth-danger);min-height:1em}
+    .a-sub{color:var(--auth-muted);font-size:13px;margin-top:-4px}
+    details.a-person{border-top:1px solid var(--auth-line);padding:10px 0}
+    details.a-person summary{cursor:pointer;font-weight:700}
+  </style>
+</head>
+<body>
+  <main class="room-shell">
+    <header class="room-head">
+      <span class="auth-brand"><img src="mark.svg" alt=""><span><em>Libre</em>Echo</span></span>
+      <p class="auth-kicker">ALARMS</p>
+      <h1>Wake-up alarms</h1>
+      <p class="auth-lede">Every alarm in the house. An Echo keeps its alarms itself, so they ring even when Home Assistant is down; other voice devices ring through Home Assistant. Say "wake me at 7 on weekdays" to any of them.</p>
+    </header>
+
+    <section id="a-signin" class="room-card room-warn" hidden>
+      <h2>Open this from Home Assistant</h2>
+      <p>Open <strong>LibreEcho</strong> in the Home Assistant sidebar and choose <strong>Alarms</strong>.</p>
+    </section>
+
+    <p id="a-error" class="a-error" role="alert"></p>
+
+    <section class="room-card" id="a-list-card" hidden>
+      <h2>Alarms</h2>
+      <div id="a-list"></div>
+    </section>
+
+    <section class="room-card" id="a-form-card" hidden>
+      <h2 id="a-form-title">New alarm</h2>
+      <form id="a-form">
+        <div class="a-grid">
+          <label class="a-field"><span>Time</span><input id="f-time" type="time" required value="07:00"></label>
+          <label class="a-field"><span>Where</span><select id="f-device" required></select></label>
+          <label class="a-field"><span>Whose</span><select id="f-owner"></select></label>
+          <label class="a-field"><span>Label</span><input id="f-label" maxlength="48" placeholder="Work"></label>
+        </div>
+        <div class="a-field"><span>Repeat</span><div class="a-days" id="f-days"></div><span class="a-sub">None ticked: rings once.</span></div>
+        <div class="a-grid">
+          <label class="a-field"><span>Sound</span><select id="f-sound">
+            <option value="auto">Echo's ring</option><option value="music">Music</option><option value="beep">Plain beep</option></select></label>
+          <label class="a-field"><span>Music</span><input id="f-media" maxlength="200" placeholder="Person's choice"></label>
+          <label class="a-field"><span>Room lights</span><select id="f-lights">
+            <option value="off">Off</option><option value="sunrise">Sunrise</option><option value="blink">Blink</option></select></label>
+          <label class="a-field"><span>Briefing</span><select id="f-briefing">
+            <option value="">Person's choice</option><option value="on">On</option><option value="off">Off</option></select></label>
+        </div>
+        <label class="a-check"><input id="f-up" type="checkbox"> Make sure I'm up (ring again if nobody moves)</label>
+        <label class="a-check"><input id="f-skip" type="checkbox"> Skip days off</label>
+        <p class="a-actions"><button class="a-btn" type="button" id="f-cancel" hidden>Cancel</button><button class="a-btn main" type="submit" id="f-save">Add alarm</button></p>
+      </form>
+    </section>
+
+    <section class="room-card" id="a-rules-card" hidden>
+      <h2>Alarms from a calendar</h2>
+      <p class="a-sub">An alarm some minutes before each matching event, kept in step every 15 minutes for the next 48 hours. It moves when the event moves, and an Echo still rings if Home Assistant is down.</p>
+      <div id="a-rules"></div>
+      <form id="r-form">
+        <div class="a-grid">
+          <label class="a-field"><span>Calendar</span><select id="r-calendar" required></select></label>
+          <label class="a-field"><span>Title has</span><input id="r-words" maxlength="80" placeholder="shift"></label>
+          <label class="a-field"><span>Minutes before</span><input id="r-offset" type="number" min="-1440" max="1440" value="90"></label>
+          <label class="a-field"><span>Where</span><select id="r-device" required></select></label>
+          <label class="a-field"><span>Whose</span><select id="r-owner"></select></label>
+          <label class="a-field"><span>Room lights</span><select id="r-lights">
+            <option value="off">Off</option><option value="sunrise">Sunrise</option><option value="blink">Blink</option></select></label>
+        </div>
+        <label class="a-check"><input id="r-up" type="checkbox"> Make sure I'm up</label>
+        <p class="a-actions"><button class="a-btn main" type="submit">Add calendar alarm</button></p>
+      </form>
+    </section>
+
+    <section class="room-card" id="a-people-card" hidden>
+      <h2>People</h2>
+      <p class="a-sub">Each person's briefing, music and where to find them. Alarms set by voice belong to whoever voice ID hears.</p>
+      <div id="a-people"></div>
+    </section>
+
+    <section class="room-card" id="a-house-card" hidden>
+      <h2>Household</h2>
+      <form id="h-form">
+        <label class="a-check"><input id="h-away" type="checkbox"> Pause alarms while their person is away (everyone away for shared alarms)</label>
+        <label class="a-check"><input id="h-missed" type="checkbox"> Tell the person when their alarm rang out unanswered</label>
+        <div class="a-grid">
+          <label class="a-field"><span>Workday sensor</span><select id="h-workday"></select></label>
+          <label class="a-field"><span>Days-off calendar</span><select id="h-daysoff"></select></label>
+          <label class="a-field"><span>Get ready event (min before)</span><input id="h-ready" type="number" min="0" max="180"></label>
+          <label class="a-field"><span>Make sure I'm up: watch (min)</span><input id="h-watch" type="number" min="2" max="60"></label>
+          <label class="a-field"><span>Make sure I'm up: rings again</span><input id="h-rerings" type="number" min="1" max="5"></label>
+        </div>
+        <p class="a-actions"><button class="a-btn main" type="submit">Save</button></p>
+      </form>
+    </section>
+  </main>
+  <script src="alarms.js"></script>
+</body>
+</html>

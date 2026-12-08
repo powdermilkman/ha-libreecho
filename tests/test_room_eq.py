@@ -216,13 +216,13 @@ async def test_panel_and_static_files(hass, echoes, setup_integration, hass_clie
     base = f"/libreecho_static_v/{room_eq.frontend_version()}"
     assert panel.config["_panel_custom"]["module_url"] == f"{base}/panel.js"
     pages = panel.config["pages"]
-    assert [p["id"] for p in pages] == ["room-eq", "voices", "history", "settings", "memory-memories", "plugins"]
+    assert [p["id"] for p in pages] == ["room-eq", "voices", "history", "alarms", "settings", "memory-memories", "plugins"]
     assert all(p["page"].startswith(f"{base}/") for p in pages)
     client = await hass_client()
     for name in ("panel.js", "voices.html", "memories.html"):
         res = await client.get(f"{base}/{name}")
         assert res.status == 200, name
-    for name in ("panel.js", "room-eq.html", "ha-room-eq.js", "room-eq.js", "room-eq-dsp.js", "room-eq.css", "auth.css", "mark.svg", "voices.html", "voices.js", "history.html", "history.js", "plugins.html", "plugins.js", "settings.html", "settings.js"):
+    for name in ("panel.js", "room-eq.html", "ha-room-eq.js", "room-eq.js", "room-eq-dsp.js", "room-eq.css", "auth.css", "mark.svg", "voices.html", "voices.js", "history.html", "history.js", "plugins.html", "plugins.js", "settings.html", "settings.js", "alarms.html", "alarms.js", "alarm.wav"):
         res = await client.get(f"/libreecho_static/{name}")
         assert res.status == 200, name
     assert await hass.config_entries.async_unload(entry.entry_id)
