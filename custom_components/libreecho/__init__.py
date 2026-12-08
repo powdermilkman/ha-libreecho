@@ -42,6 +42,7 @@ from .plugins.host import SIGNAL_PLUGINS, PluginHost
 from .plugins.ws import async_setup_ws as async_setup_plugins_ws
 from .reminders import INTENT_REMIND, ReminderStore, RemindPersonIntent
 from .room_eq import async_register_sidebar, async_setup_room_eq, async_unload_room_eq
+from .name_sync import NameSync
 from .room_sync import RoomSync
 from .services import async_setup_services, async_unload_services
 from .settings import (
@@ -84,6 +85,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) ->
     sync = RoomSync(hass)
     sync.async_start()
     entry.runtime_data = sync
+    names = NameSync(hass)
+    names.async_start()
+    hass.data.setdefault(DOMAIN, {})["name_sync"] = names
     follow = MusicFollow(hass, entry)
     hass.data.setdefault(DOMAIN, {})["music_follow"] = follow
     follow.async_start()
@@ -192,6 +196,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: LibreEchoConfigEntry) -
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
     entry.runtime_data.async_stop()
+    if (names := hass.data[DOMAIN].pop("name_sync", None)) is not None:
+        names.async_stop()
     hass.data[DOMAIN].pop("music_follow").async_stop()
     hass.data[DOMAIN].pop("spoken_audio").async_stop()
     if (trainer := hass.data[DOMAIN].pop("wake_trainer", None)) is not None:

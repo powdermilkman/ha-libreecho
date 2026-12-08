@@ -39,6 +39,8 @@ class FakeEcho:
     eq_calls: list[dict[str, Any]] = field(default_factory=list)
     sweep_calls: list[int] = field(default_factory=list)
     ident_calls: list[dict[str, int]] = field(default_factory=list)
+    name_entity: str = ""
+    name_calls: list[str] = field(default_factory=list)
 
     def set_room(self, value: str) -> None:
         """The Echo reports a room (e.g. changed in its web UI)."""
@@ -56,11 +58,19 @@ class EchoFactory:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self.by_room_entity: dict[str, FakeEcho] = {}
+        self.by_name_entity: dict[str, FakeEcho] = {}
 
         @callback
         def text_set_value(call: ServiceCall) -> None:
             ids = call.data["entity_id"]
             for entity_id in [ids] if isinstance(ids, str) else ids:
+                if entity_id in self.by_name_entity:
+                    from custom_components.libreecho.name_sync import hostname_for
+
+                    echo = self.by_name_entity[entity_id]
+                    echo.name_calls.append(call.data["value"])
+                    hass.states.async_set(entity_id, hostname_for(call.data["value"]))
+                    continue
                 echo = self.by_room_entity[entity_id]
                 echo.room_calls.append(call.data["value"])
                 echo.set_room(call.data["value"])
@@ -77,6 +87,7 @@ class EchoFactory:
         ident: bool = True,
         area_id: str | None = None,
         manufacturer: str = "libreecho",
+        device_name: str | None = None,
     ) -> FakeEcho:
         hass = self.hass
         entry = MockConfigEntry(domain="esphome", title=node, unique_id=mac)
@@ -100,6 +111,13 @@ class EchoFactory:
             ).entity_id
             self.by_room_entity[echo.room_entity] = echo
             echo.set_room(room)
+        if device_name is not None:
+            echo.name_entity = reg.async_get_or_create(
+                "text", "esphome", f"{mac}/0/text/Device name",
+                config_entry=entry, device_id=device.id,
+            ).entity_id
+            self.by_name_entity[echo.name_entity] = echo
+            hass.states.async_set(echo.name_entity, device_name)
         if room_eq:
             echo.switch_entity = reg.async_get_or_create(
                 "switch", "esphome", f"{mac}/0/switch/Room EQ",
