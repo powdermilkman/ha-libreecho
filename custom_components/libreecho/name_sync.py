@@ -1,7 +1,7 @@
 """Give each Echo the name it has in Home Assistant.
 
 When the owner renames an Echo's device in Home Assistant, the new name is
-sent to the Echo's "Device name" text entity (firmware key 250). The Echo
+sent to the Echo's "Device name" text entity (firmware key 242). The Echo
 turns it into its hostname ("Enrie's office echo" -> enries-office-echo),
 which is also its ESPHome name and its .local address.
 

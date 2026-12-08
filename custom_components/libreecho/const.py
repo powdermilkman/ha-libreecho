@@ -13,7 +13,7 @@ ECHO_MANUFACTURER: Final = "libreecho"
 # Object ids of the entities and actions the Echo offers over ESPHome
 # (LibreEcho-UI src/adapter/esphomed.c).
 ROOM_OBJECT_ID: Final = "room"
-# The Echo's writable "Device name" text (firmware key 250).
+# The Echo's writable "Device name" text (firmware key 242).
 DEVICE_NAME_OBJECT_ID: Final = "device_name"
 ROOM_EQ_SWITCH_OBJECT_ID: Final = "room_eq"
 ROOM_EQ_FILTERS_OBJECT_ID: Final = "room_eq_filters"
