@@ -201,6 +201,12 @@
       }
     };
 
+    const hide = $('#s-hide');
+    hide.checked = !!data.hide;
+    hide.onchange = () => ws({ type: 'libreecho/settings/hide', hide: hide.checked });
+    const hideHelp = $('#s-hide-help');
+    if (!hideHelp.firstChild) hideHelp.append(helpIcon('Hidden entities still work and can still be set here, by automations and by the libreecho.set_setting action. On a device page they sit under "hidden entities". One you show again yourself stays shown.'));
+
     const echo = data.echoes.find(e => e.device_id === view);
     const note = $('#s-view-note');
     note.textContent = '';

@@ -374,6 +374,11 @@ class HouseholdSettings:
         self._sent: dict[tuple[str, str], tuple[Any, float]] = {}
         self._waiters: dict[tuple[str, str], asyncio.Event] = {}
         self._stopped = False
+        # Hide the setting entities this tab manages from the Echos' device
+        # pages (still settable, unlike disabled). Entities hidden here are
+        # remembered, so one a person shows again stays shown.
+        self.hide = True
+        self._hidden: set[str] = set()
 
     # -- storage ------------------------------------------------------------
 
@@ -385,16 +390,22 @@ class HouseholdSettings:
             return
         self.household = dict(data.get("household", {}))
         self.echoes = {k: dict(v) for k, v in data.get("echoes", {}).items()}
+        self.hide = bool(data.get("hide", True))
+        self._hidden = set(data.get("hidden", []))
+
+    def _data(self) -> dict[str, Any]:
+        return {
+            "household": self.household, "echoes": self.echoes,
+            "hide": self.hide, "hidden": sorted(self._hidden),
+        }
 
     @callback
     def _save(self) -> None:
-        self._store.async_delay_save(
-            lambda: {"household": self.household, "echoes": self.echoes}, SAVE_DELAY
-        )
+        self._store.async_delay_save(self._data, SAVE_DELAY)
 
     async def async_flush(self) -> None:
         """Write the store now."""
-        await self._store.async_save({"household": self.household, "echoes": self.echoes})
+        await self._store.async_save(self._data())
 
     # -- lifecycle ----------------------------------------------------------
 
@@ -467,6 +478,7 @@ class HouseholdSettings:
             for track in self._tracks.values()
             for setting_id, entity_id in track.entities.items()
         }
+        self._hide_entities()
         if self._tracker:
             self._tracker()
         self._tracker = (
@@ -481,6 +493,39 @@ class HouseholdSettings:
 
         for device_id, setting_id in sorted(new_entities, key=lambda k: (name(k[0]), SEND_ORDER[k[1]])):
             self._arrived(device_id, setting_id)
+
+    @callback
+    def _hide_entities(self) -> None:
+        """Hide each managed setting entity once; never one a person shows again."""
+        if not self.hide:
+            return
+        registry = er.async_get(self.hass)
+        changed = False
+        for entity_id in self._by_entity:
+            if entity_id in self._hidden:
+                continue
+            self._hidden.add(entity_id)
+            changed = True
+            entry = registry.async_get(entity_id)
+            if entry is not None and entry.hidden_by is None:
+                registry.async_update_entity(entity_id, hidden_by=er.RegistryEntryHider.INTEGRATION)
+        if changed:
+            self._save()
+
+    @callback
+    def async_set_hide(self, hide: bool) -> None:
+        """Hide the managed settings from the device pages, or show them again."""
+        self.hide = hide
+        if not hide:
+            registry = er.async_get(self.hass)
+            for entity_id in self._hidden:
+                entry = registry.async_get(entity_id)
+                if entry is not None and entry.hidden_by == er.RegistryEntryHider.INTEGRATION:
+                    registry.async_update_entity(entity_id, hidden_by=None)
+            self._hidden.clear()
+        self._save()
+        if hide:
+            self._hide_entities()
 
     # -- what each Echo should have ------------------------------------------
 
@@ -785,6 +830,7 @@ class HouseholdSettings:
         echoes.sort(key=lambda e: e["name"].casefold())
         return {
             "groups": [{"id": g, "label": label} for g, label in GROUPS],
+            "hide": self.hide,
             "settings": settings,
             "echoes": echoes,
         }
@@ -881,6 +927,10 @@ WS_COMMANDS = (
             vol.Optional("setting"): vol.Any(str, None),
         },
         lambda s, m: s.async_follow(m.get("device_id"), m.get("setting")),
+    ),
+    _ws(
+        {vol.Required("type"): "libreecho/settings/hide", vol.Required("hide"): bool},
+        lambda s, m: s.async_set_hide(m["hide"]),
     ),
     _ws(
         {vol.Required("type"): "libreecho/settings/copy_from", vol.Required("device_id"): str},
